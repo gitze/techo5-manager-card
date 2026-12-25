@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- The card with a made-up Home Assistant. From the repository folder: python3 -m http.server, then open
+     http://localhost:8000/dev/demo.html?lang=de&n=20&dark&off   (all parameters optional) -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TECHO5 Echos card demo</title>
+<style>
+html{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#6b6f73;--divider-color:#e0e0e0;--primary-color:#0288d1;--warning-color:#b35c00;--error-color:#c62828;background:#f3f4f5}
+html.dark{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--divider-color:#333;--primary-color:#26a6e0;--warning-color:#ffa600;--error-color:#ef5350;background:#111}
+body{font-family:Roboto,Helvetica,Arial,sans-serif;margin:0;--header-height:0px}
+</style></head><body><script type="module">
+import "../techo5-echos-card.js";
+const q = new URLSearchParams(location.search), DE = q.get("lang") === "de", COUNT = Number(q.get("n") ?? 6);
+document.documentElement.classList.toggle("dark", q.has("dark"));
+// sub-device: [number in the unique_id, "kind:name=options or default,min,max"]
+const DATA = {
+ "playback": [
+  3,
+  "sw:Speaker EQ;sw:Duck after a near miss;sw:Louder speech;sw:Clearer speech;sw:Louder top volume;sw:Sendspin;sw:Snapcast;te:Snapcast server;se:Voice resampling=Band limited/Linear/Repeat samples;se:Music during a turn=Duck/Pause;se:Quiet hours=Off/10 PM – 7 AM/10 PM – 6 AM/11 PM – 7 AM;se:Audio output=Automatic/Internal speaker/Headphones / AUX;se:White noise layer 1=None/White/Pink;nu:Music ducking=-20,-40,0;nu:Bass=2,-12,12;nu:Treble=1,-12,12;nu:Night volume=8,0,30;nu:Voice volume=0,-20,20;nu:Call volume=0,-20,20;nu:Mid EQ Low mid (500 Hz)=T,-12,12;nu:Mid EQ Mid (1.2 kHz)=T,-12,12;nu:Mid EQ High mid (3 kHz)=0,-12,12"
+ ],
+ "microphone": [
+  2,
+  "sw:Microphone echo cancellation;sw:Microphone noise reduction;sw:Clap gesture;sw:Microphone mute;sw:Wake word on Home Assistant;sw:Keep wake clips;se:Microphone mixing=One/All;se:Mute LED brightness=Dim/Normal;nu:Microphone gain=20,0,59;nu:End of speech pause=0.8,0.2,3;nu:Room sensitivity=5,0,10;nu:Stop word threshold=0.5,0,1"
+ ],
+ "assistant 1": [
+  4,
+  "se:Wake word tone=Home Assistant/None/Chirp/Ding;se:Wake word effect=None/Pulse/Heartbeat/Ripple/Glow;se:Thinking effect=Default/None/Pulse/Heartbeat/Ripple;se:Replying effect=Default/None/Pulse/Heartbeat/Ripple;se:Reply delivery=Whole file/Streamed/Early;nu:Wake word threshold=0.5,0,1;nu:Wake word threshold (playing)=0.5,0,1;nu:Follow-up time=5,0,30;nu:Follow-ups in a row=3,0,10;nu:Max listening time=15,5,60;nu:Max thinking time=60,5,300"
+ ],
+ "assistant 2": [
+  5,
+  "se:Wake word tone=Home Assistant/None/Chirp/Ding;nu:Wake word threshold=0.5,0,1;nu:Follow-up time=5,0,30"
+ ],
+ "ring": [
+  1,
+  "se:Ring on failure=None/Pulse/Heartbeat/Ripple/Glow;se:Ring follows the room=None/Room Compass/Room Glow/Room Meter/Follows the Music;se:Ring while muted=None/Pulse/Heartbeat/Ripple/Glow;se:Timer countdown style=Circular/Mirrored"
+ ],
+ "": [
+  0,
+  "nu:Volume=12,0,30;nu:Ring volume=15,0,30;nu:Alarm ring length=10,1,60;nu:Snooze length=9,1,30;nu:Metrics interval=60,10,600;nu:Wake light minutes=0,0,60;se:Alarm sound=Home Assistant/Beeps/Chimes/Bells/Birds;se:Alarm gets louder=Full at once/Over 30 seconds/Over 1 minute;se:Sleep timer=Off/15 minutes/30 minutes/45 minutes;se:Update channel=stable/dev;se:Call ring=Old phone/Chime/Your own;sw:AirPlay;sw:AirPlay 2;sw:Alarms on;sw:Allow Drop In;sw:Baby monitor;sw:Bluetooth pairing;sw:Bluetooth phone;sw:Bluetooth proxy;sw:Call contacts by voice;sw:DLNA;sw:Install updates automatically;sw:Intercom do not disturb;sw:Nearest device answers;sw:Remote API;sw:SSH;sw:Settings sharing;sw:Setup page;sw:Setup page HTTPS;sw:Spotify Connect;sw:Wi-Fi quiet hours;se:Wi-Fi quiet hours start=00:00/00:15/00:30/00:45;se:Squeezelite Player=On/Off;te:Replies play on"
+ ]
+};
+const SHOW = "sw:Screen auto-brightness;sw:Night mode;sw:Screen power;sw:Weather alerts;sw:Lyrics;sw:Camera web access;sw:Slideshow shuffle;sw:Week view;sw:Presence detection;sw:Person detection;sw:Gestures;sw:Camera streaming;sw:Tailscale;te:Slideshow source;se:Slideshow=Off/Folder/Immich;se:Clock style=Digital/Analog/Flip/Big/Word;se:Clock format=24 h/12 h;se:Theme mode=Dark/Light/By the sun;se:Dashboard=Off/Tiles/Home Assistant;se:Screen language=English/Deutsch/Français/Italiano/Español;se:Screen text size=Normal/Large/Largest;nu:Screensaver idle wait=60,10,600;nu:Night light brightness=10,0,100";
+const ROOMS = DE
+  ? ["Küche", "Wohnzimmer", "Schlafzimmer", "Büro", "Flur", "Garage", "Bad", "Gästezimmer", "Kinderzimmer", "Keller", "Esszimmer", "Terrasse", "Hobbyraum", "Dachboden", "Waschküche", "Sauna", "Werkstatt", "Wintergarten", "Bibliothek", "Garten"]
+  : ["Kitchen", "Living room", "Bedroom", "Office", "Hallway", "Garage", "Bathroom", "Guest room", "Kids' room", "Basement", "Dining room", "Terrace", "Hobby room", "Attic", "Laundry", "Sauna", "Workshop", "Conservatory", "Library", "Garden"];
+const MODELS = ["Echo Dot 5 (cannoli)", "Echo 2nd gen (radar)", "Echo Dot 2 (biscuit)", "Echo Dot 2 (biscuit)", "Echo Dot 5 (cannoli)", "Echo Show 5 2nd gen (cronos)", "Echo Spot (rook)", "Echo Pop (churro)", "Echo 4 (laser)", "Echo Input (cupcake)"];
+const KIND = { sw: "switch", se: "select", nu: "number", te: "text" };
+const parse = (s) => s.split(";").map((it) => { const [, k, name, v = ""] = it.match(/^(..):([^=]*)=?(.*)$/); return [KIND[k], name, v]; });
+const devices = {}, areas = {}, reg = [], states = {}, log = window.log = [];
+let labels = [];
+customElements.define("ha-icon", class extends HTMLElement {
+  async connectedCallback() {
+    this.style.cssText = "width:24px;height:24px;display:inline-block";
+    const svg = await (await fetch(`https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/${(this.icon ?? this.getAttribute("icon")).slice(4)}.svg`)).text();
+    this.innerHTML = svg.replace("<svg", '<svg fill="currentColor" style="width:100%;height:100%;display:block"');
+  }
+});
+ROOMS.slice(0, COUNT).forEach((room, i) => {
+  const model = MODELS[i % MODELS.length], id = `echo${i}`, mac = `aa:bb:cc:dd:ee:${16 + i}`, off = q.has("off") && i === 1;
+  areas[id] = { name: room, floor_id: i % 3 ? "ground" : "upper" };
+  devices[id] = { id, name: `Echo ${room}`, manufacturer: "TECHO5", model, area_id: id, via_device_id: null };
+  const put = (device_id, uid, domain, name, state, attributes = {}) => {
+    const entity_id = `${domain}.${`${id}_${uid}`.toLowerCase().replace(/\W+/g, "_")}`;
+    reg.push({ entity_id, device_id, platform: "esphome", unique_id: mac + uid, original_name: name, labels: ["other"], disabled_by: null });
+    states[entity_id] = { entity_id, state: off ? "unavailable" : String(state), attributes };
+  };
+  const items = (group, no, list) => {
+    const dev = group ? id + group : id;
+    if (group) devices[dev] = { id: dev, name: `Echo ${room} ${group}`, manufacturer: "TECHO5", model, via_device_id: id };
+    for (const [domain, name, v] of list) {
+      let st = "off", a = {};
+      if (domain === "select") { a = { options: v.split("/") }; st = a.options[0]; }
+      if (domain === "number") { const [d, min, max] = v.split(","); a = { min: +min, max: +max, step: +max <= 3 ? 0.05 : 1 }; st = d === "T" ? [0, 2, 1][i % 3] : d; }
+      if (domain === "text") { a = { min: 0, max: 100 }; st = ""; }
+      if (domain === "switch" && /AirPlay|Spotify|Alarms|EQ|echo canc|noise|Screen|Nearest/.test(name)) st = "on";
+      if (name === "Bass" && i === 1) st = 5;
+      if (name === "Volume") st = [12, 12, 8, 12, 12, 9][i % 6];
+      if (name === "Music during a turn" && i === 4) st = "Pause";
+      put(dev, `/${no}/${domain}/${name}`, domain, name, st, a);
+    }
+  };
+  for (const g in DATA) if (!(g === "ring" && /Show|Spot/.test(model))) items(g, DATA[g][0], parse(DATA[g][1]));
+  if (/Show|Spot/.test(model)) items("", 0, parse(SHOW));
+  put(id, "-wake_word", "select", DE ? "Aktivierungswort" : "Wake word", "Alexa", { options: ["no_wake_word", "Alexa", "Hey Jarvis", "Okay Nabu"] });
+  put(id, "-pipeline", "select", DE ? "Assistent" : "Assistant", "preferred", { options: ["preferred", "Home Assistant"] });
+  put(id, "/sat", "assist_satellite", "Satellite", i === 3 ? "listening" : "idle");
+  put(id, "/mp", "media_player", "Speaker", i === 1 ? "playing" : "idle");
+  put(id, "/up", "update", "Firmware", i === 2 ? "on" : "off", { title: "TECHO5" });
+});
+const WORDS = DE ? { preferred: "Bevorzugt", on: "Ein", off: "Aus", no_wake_word: "Kein Weckwort" } : { preferred: "Preferred", on: "On", off: "Off", no_wake_word: "No wake word" };
+let cur = states;
+const hass = () => ({
+  states: cur, devices, areas, floors: { ground: { name: DE ? "Erdgeschoss" : "Ground floor" }, upper: { name: DE ? "Obergeschoss" : "Upper floor" } },
+  language: DE ? "de" : "en", locale: { language: DE ? "de" : "en" }, user: { is_admin: true }, connection: { subscribeEvents: async () => () => {} },
+  formatEntityState: (s, v = s.state) => WORDS[v] ?? v,
+  async callWS(m) {
+    log.push(m);
+    if (m.type.endsWith("entity_registry/list")) return structuredClone(reg);
+    if (m.type.endsWith("label_registry/list")) return labels;
+    if (m.type.endsWith("label_registry/create")) { labels = [{ label_id: "own", name: m.name }]; return labels[0]; }
+    const e = reg.find((r) => r.entity_id === m.entity_id);
+    if (m.type.endsWith("/get")) return structuredClone(e);
+    e.labels = m.labels;
+    return {};
+  },
+  async callService(domain, service, data, target) {
+    log.push([domain, service, data, target.entity_id]);
+    await new Promise((r) => setTimeout(r, 150));
+    if (/echo3.*treble/.test(target.entity_id)) throw new Error(DE ? "Gerät antwortet nicht" : "Device does not answer"); // to see an error
+    const state = service === "turn_on" ? "on" : service === "turn_off" ? "off" : String(data.value ?? data.option);
+    cur = { ...cur, [target.entity_id]: { ...cur[target.entity_id], state } };
+    card.hass = hass();
+  },
+});
+const card = document.createElement("techo5-echos-card");
+card.setConfig({});
+document.body.append(card);
+card.hass = hass();
+</script></body></html>
