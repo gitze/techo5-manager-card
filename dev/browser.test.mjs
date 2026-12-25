@@ -205,3 +205,14 @@ demo("unknown is no value: never matched to, never sent, can be set", "n=6", asy
     N._matchAll([row]); const matched = staged(); N._stage(row, all, "${good}"); const again = staged().length; N._staged.clear();
     all.forEach((c) => state(c.id, "unknown")); await wait(100); return [value, others.length, N._differs(row), matched, again === all.length - 1, [...R.querySelectorAll("input")].some((x) => x.value === "unknown")]`), [good, 0, false, [], true, false]);
 });
+
+demo("many different values: the span when closed, by name in two columns when open", "n=20", async () => {
+  assert.deepEqual(await run(`cells("Volume").forEach((c, i) => state(c.id, String(22 - i))); await wait(100); const row = () => [...R.querySelectorAll(".set")].find((s) => s.innerText.startsWith("Volume")), chip = row().querySelector(".chips").innerText;
+    row().querySelector(".more").click(); await wait(100); const names = [...row().querySelectorAll(".each .name")].map((n) => n.innerText);
+    const place = () => [...row().querySelectorAll(".each > div")].map((l) => l.getBoundingClientRect().x), before = place(); await set("Volume, " + names[0], 9);
+    return [chip.startsWith("3 to 22, 20 different values"), names.join() === [...names].sort((a, b) => a.localeCompare(b)).join(), new Set(before).size, before.filter((x) => x === before[0]).length, place().join() === before.join()]`),
+    [true, true, 2, 10, true]);
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  try { assert.equal(await run(`await wait(200); return new Set([...R.querySelectorAll(".each > div")].map((l) => l.getBoundingClientRect().x)).size`), 1); }
+  finally { await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); }
+});

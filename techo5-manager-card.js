@@ -80,7 +80,7 @@ export const TEXT = {
     forSome: (names) => `Applies to ${names} only.`, keeps: "A value that differs from the others is kept as an own value.",
     update: (title) => `Update ${title || ""} …`, device: "Open device in HA",
     only: (names) => `only on ${names}`, not: (names) => `not on ${names}`, exists: (where) => `Available ${where}.`, everywhere: "on all Echos",
-    more: "More", moreSettings: (n) => `Show ${n} more ${n === 1 ? "setting" : "settings"}`, moreValues: (n) => `and ${n} more values`, moreEchos: (n) => `Show ${n} more ${n === 1 ? "Echo" : "Echos"}`,
+    more: "More", moreSettings: (n) => `Show ${n} more ${n === 1 ? "setting" : "settings"}`, moreValues: (n) => `and ${n} more values`, span: (n) => `${n} different values`, to: "to", moreEchos: (n) => `Show ${n} more ${n === 1 ? "Echo" : "Echos"}`,
     eachOwn: "Every Echo has its own value", each: "Per Echo", eachOf: (title) => `${title} per Echo`, setEach: "Set per Echo", own: "own", second: (name) => `${name}, 2nd assistant`,
     match: "Match", keep: "Keep", keepHint: "Remember as own values", asAll: "same as all", asAllIs: (v) => `Same as all: ${v}`, ownValue: "own value", differs: "differs", again: "Same as all again",
     changes: (n, e) => `${n} ${n === 1 ? "change" : "changes"} on ${e} ${e === 1 ? "Echo" : "Echos"}`, review: "review", discard: "Discard", apply: "Apply", applying: "Applying …", yes: "Yes, apply", retry: "Try again",
@@ -100,7 +100,7 @@ export const TEXT = {
     forSome: (names) => `Gilt nur für ${names}.`, keeps: "Weicht der Wert von den übrigen ab, bleibt er als eigener Wert.",
     update: (title) => `${title || "Update"} aktualisieren …`, device: "Gerät in HA öffnen",
     only: (names) => `nur auf ${names}`, not: (names) => `nicht auf ${names}`, exists: (where) => `Gibt es ${where}.`, everywhere: "auf allen Echos",
-    more: "Weitere", moreSettings: (n) => `${n} weitere ${n === 1 ? "Einstellung" : "Einstellungen"} anzeigen`, moreValues: (n) => `und ${n} weitere Werte`, moreEchos: (n) => (n === 1 ? "1 weiteres Echo anzeigen" : `${n} weitere Echos anzeigen`),
+    more: "Weitere", moreSettings: (n) => `${n} weitere ${n === 1 ? "Einstellung" : "Einstellungen"} anzeigen`, moreValues: (n) => `und ${n} weitere Werte`, span: (n) => `${n} verschiedene Werte`, to: "bis", moreEchos: (n) => (n === 1 ? "1 weiteres Echo anzeigen" : `${n} weitere Echos anzeigen`),
     eachOwn: "Jedes Echo hat einen eigenen Wert", each: "Je Echo", eachOf: (title) => `${title} je Echo`, setEach: "Je Echo einstellen", own: "eigen", second: (name) => `${name}, 2. Assistent`,
     match: "Angleichen", keep: "So lassen", keepHint: "Als eigene Werte merken", asAll: "wie alle", asAllIs: (v) => `Wie alle: ${v}`, ownValue: "eigener Wert", differs: "weicht ab", again: "Wieder wie alle",
     changes: (n, e) => `${n} ${n === 1 ? "Änderung" : "Änderungen"} auf ${e} ${e === 1 ? "Echo" : "Echos"}`, review: "ansehen", discard: "Verwerfen", apply: "Übernehmen", applying: "Wird gesetzt …", yes: "Ja, übernehmen", retry: "Nochmals versuchen",
@@ -315,6 +315,12 @@ const STYLE = `
   .btn { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); } .btn.go { background: var(--acc); border-color: var(--acc); color: var(--text-primary-color, #fff); font-weight: 500; }
   .btn:disabled { opacity: .5; cursor: default; }
 
+  @container (min-width: 1100px) {
+    .two { display: grid; grid: repeat(var(--rows), auto) / auto-flow minmax(0, 1fr); column-gap: 40px; }
+    .two > div { grid-template-columns: 116px minmax(0, 1fr); gap: 0 16px; align-content: start; } .two .ctl { grid-area: 1 / 2; }
+    .two .tag { grid-area: 2 / 2; justify-content: flex-end; } .two .like, .two .tag:empty, .two .pad { display: none; }
+    .two .rest { grid-area: calc(var(--rows) + 1) / 1 / auto / span 2; }
+  }
   @container (max-width: 820px) {
     .page { padding: 10px 10px 0; } .bar { margin: 16px -10px 0; padding: 0 10px 10px; }
     .body2 { grid-template-columns: minmax(0, 1fr); gap: 10px; } 
@@ -647,9 +653,11 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _notes(row, cells, seen, shared, many, toggle) {
     const t = this._t;
     if (!many) return this._tag(row, cells[0], shared, "chips");
-    const others = seen.others.slice(0, seen.others.length > 5 ? 4 : 5).map((o) => h("span", { className: "chip" }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)}`));
+    const wide = seen.others.length > 5 && row.domain === "number" && seen.others.map((o) => o.cells[0]).sort((a, b) => this._value(a) - this._value(b));
+    const others = wide ? [h("span", { className: "chip" }, h("b", { textContent: `${this._text(wide[0])} ${t.to} ${this._text(wide.at(-1))}` }), `, ${t.span(wide.length)}`)]
+      : seen.others.slice(0, seen.others.length > 5 ? 4 : 5).map((o) => h("span", { className: "chip" }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)}`));
     const own = this._scope ? [] : byValue(cells.filter((c) => c.pinned), this._value).map((o) => h("span", { className: "chip own" }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)} (${t.own})`));
-    if (seen.others.length > 5) others.push(h("span", { className: "chip", textContent: t.moreValues(seen.others.length - 4) }));
+    if (!wide && seen.others.length > 5) others.push(h("span", { className: "chip", textContent: t.moreValues(seen.others.length - 4) }));
     if (!others.length && !own.length) return null;
     const act = !others.length || this._scope || row.readOnly ? [] : [
       !seen.mixed && !(row.door && seen.value === "on") && h("button", { className: "link", key: `a${row.key}`, textContent: t.match, onclick: () => this._stage(row, cells, seen.value) }),
@@ -663,7 +671,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const v = this._value(cell), st = this._staged.get(cell.id), own = st ? st.own : cell.pinned;
     if (row.single || row.cells.size < 2 || UNSET.includes(v)) return className === "tag" ? h("span", { className }) : null;
     const alike = shared.value !== undefined && same(v, shared.value);
-    if (!own && (alike || shared.mixed)) return className === "tag" ? h("span", { className, textContent: alike && !shared.mixed ? t.asAll : "" }) : null;
+    if (!own && (alike || shared.mixed)) return className === "tag" ? h("span", { className: `${className} like`, textContent: alike && !shared.mixed ? t.asAll : "" }) : null;
     const can = !row.readOnly && shared.value !== undefined && !shared.mixed;
     return h("span", { className }, h("span", { className: own ? "" : "warn", textContent: own ? t.ownValue : t.differs }),
       can && h("button", { className: "link", key: `g${cell.id}`, textContent: alike ? t.again : t.match, title: t.asAllIs(this._text(cell, shared.value)),
@@ -672,10 +680,11 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _each(row, cells, shared) {
-    const first = this._open.get(row.key), shown = first ? cells.filter((c) => first.has(c.dev)) : cells;
+    const first = this._open.get(row.key), name = (c) => short(this._dev(c.dev));
+    const shown = (first ? cells.filter((c) => first.has(c.dev)) : [...cells]).sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
     const room = (c) => this._hass.areas?.[this._dev(c.dev).area_id]?.name;
-    return h("div", { className: "each" }, ...shown.map((c) => h("div", {}, h("span", { className: "name" }, short(this._dev(c.dev)), room(c) && room(c) !== short(this._dev(c.dev)) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
-      this._control(row, [c], this._value(c), false, `${row.title}, ${short(this._dev(c.dev))}`), h("span", { className: "pad" }))),
+    return h("div", { className: `each ${shown.length >= MANY ? "two" : ""}`, style: `--rows: ${Math.ceil(shown.length / 2)}` }, ...shown.map((c) => h("div", {}, h("span", { className: "name" }, name(c), room(c) && room(c) !== name(c) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
+      this._control(row, [c], this._value(c), false, `${row.title}, ${name(c)}`), h("span", { className: "pad" }))),
       shown.length < cells.length && h("button", { key: `m${row.key}`, className: "rest", textContent: this._t.moreEchos(cells.length - shown.length), onclick: () => { this._open.set(row.key, null); this._draw(); } }));
   }
 
