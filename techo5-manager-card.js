@@ -1,5 +1,5 @@
 // Home Assistant card: set all TECHO5 Echos together, by model or room, or one by one.
-// https://github.com/gitze/techo5-echos-card, MIT
+// https://github.com/gitze/techo5-manager-card, MIT
 
 const PINS = { en: "Echo own value", de: "Echo eigen" }; // HA label on an entity whose value is meant to differ: "All" leaves it alone
 const DOMAINS = ["switch", "select", "number", "text"];
@@ -317,7 +317,7 @@ const STYLE = `
 `;
 const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
-class Techo5EchosCard extends (globalThis.HTMLElement ?? class {}) {
+class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _topic = "sound"; // topic id, or "diff" for everything that differs
   _scope = null; // null = all, else a Set of device ids
   _multi = false; // a tap adds or removes an Echo
@@ -697,8 +697,8 @@ class Techo5EchosCard extends (globalThis.HTMLElement ?? class {}) {
   }
 }
 
-if (globalThis.customElements && !customElements.get("techo5-echos-card")) {
-  customElements.define("techo5-echos-card", Techo5EchosCard);
-  (window.customCards ??= []).push({ type: "techo5-echos-card", name: "TECHO5 Echos", description: "Set all your TECHO5 Echos together, by model or room, or one by one",
-    documentationURL: "https://github.com/gitze/techo5-echos-card" });
+if (globalThis.customElements && !customElements.get("techo5-manager-card")) {
+  customElements.define("techo5-manager-card", Techo5ManagerCard);
+  (window.customCards ??= []).push({ type: "techo5-manager-card", name: "TECHO5 Manager", description: "Set all your TECHO5 Echos together, by model or room, or one by one",
+    documentationURL: "https://github.com/gitze/techo5-manager-card" });
 }

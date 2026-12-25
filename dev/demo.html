@@ -1,13 +1,13 @@
 <!doctype html>
 <!-- The card with a made-up Home Assistant. From the repository folder: python3 -m http.server, then open
      http://localhost:8000/dev/demo.html?lang=de&n=20&dark&off   (all parameters optional) -->
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TECHO5 Echos card demo</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TECHO5 Manager demo</title>
 <style>
 html{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#6b6f73;--divider-color:#e0e0e0;--primary-color:#0288d1;--warning-color:#b35c00;--error-color:#c62828;background:#f3f4f5}
 html.dark{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--divider-color:#333;--primary-color:#26a6e0;--warning-color:#ffa600;--error-color:#ef5350;background:#111}
 body{font-family:Roboto,Helvetica,Arial,sans-serif;margin:0;--header-height:0px}
 </style></head><body><script type="module">
-import "../techo5-echos-card.js";
+import "../techo5-manager-card.js";
 const q = new URLSearchParams(location.search), DE = q.get("lang") === "de", COUNT = Number(q.get("n") ?? 6);
 document.documentElement.classList.toggle("dark", q.has("dark"));
 // sub-device: [number in the unique_id, "kind:name=options or default,min,max"]
@@ -110,7 +110,7 @@ const hass = () => ({
     card.hass = hass();
   },
 });
-const card = document.createElement("techo5-echos-card");
+const card = document.createElement("techo5-manager-card");
 card.setConfig({});
 document.body.append(card);
 card.hass = hass();

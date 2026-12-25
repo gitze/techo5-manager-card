@@ -1,7 +1,7 @@
 // node --test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accepts, build, byValue, call, common, groups, langOf, place, same, TEXT, TOPICS, typeOf } from "./techo5-echos-card.js";
+import { accepts, build, byValue, call, common, groups, langOf, place, same, TEXT, TOPICS, typeOf } from "./techo5-manager-card.js";
 
 const mac = ["aa:aa:aa:aa:aa:aa", "bb:bb:bb:bb:bb:bb", "cc:cc:cc:cc:cc:cc"];
 const devices = {
