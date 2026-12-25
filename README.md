@@ -1,6 +1,8 @@
 # TECHO5 Manager
 
-A Home Assistant dashboard card for [TECHO5](https://github.com/HuskerMinion/techo5) devices. It sets all your Echos at once, all of one model or room, or a single one.
+A Home Assistant dashboard card for [**TECHO5**](https://github.com/HuskerMinion/techo5) by [HuskerMinion](https://github.com/HuskerMinion), and only for TECHO5. It sets all your Echos at once, all of one model or room, or a single one.
+
+> **TECHO5 comes first.** It is the open firmware that replaces Fire OS and Alexa on Amazon Echos and other smart displays with Linux, and makes them local Home Assistant voice devices. All the settings you see in this card are TECHO5's work. The card only puts them on one page. If you don't have TECHO5 yet, start with [its README](https://github.com/HuskerMinion/techo5#readme) and the list of [supported devices](https://github.com/HuskerMinion/techo5#supported-devices).
 
 With several Echos, changing the bass or the wake word threshold everywhere means opening every device page in Home Assistant. This card has one row per setting instead. It shows the value the Echos share and names the ones that differ.
 
@@ -40,7 +42,10 @@ From ten Echos on, the tiles get smaller and you can also choose by floor and ro
 
 ## Install
 
-You need Home Assistant 2025.7 or later with your TECHO5 devices added through the ESPHome integration.
+You need:
+
+- one or more devices running [TECHO5](https://github.com/HuskerMinion/techo5#install). The card does nothing without them.
+- Home Assistant 2025.7 or later, with these devices added through the ESPHome integration
 
 ### Marketplace (Home Assistant 2026.11 and later)
 
@@ -97,6 +102,14 @@ Then open `http://localhost:8000/dev/demo.html` for the card with a made-up Home
 
 To add a language, copy the `en` block in `TEXT`, translate it, and extend `langOf`, `PINS` and the topic titles.
 
+## Credits
+
+This card exists because of [TECHO5](https://github.com/HuskerMinion/techo5) and the people who build it. Thank you to [HuskerMinion](https://github.com/HuskerMinion) and all [contributors](https://github.com/HuskerMinion/techo5/graphs/contributors). TECHO5 names the projects it builds on under [Made possible by](https://github.com/HuskerMinion/techo5#made-possible-by).
+
+If the card is useful to you, give [TECHO5](https://github.com/HuskerMinion/techo5) a star, or [buy HuskerMinion a coffee](https://buymeacoffee.com/huskerminion).
+
+Also worth a look: [TECHO5 Controller](https://github.com/gsotti/techo5-controller) by gsotti. It runs as its own server next to Home Assistant, has nested groups and can keep devices on their values. This card has no server and works only inside Home Assistant.
+
 ## Licence
 
-MIT. This is a community project. It is not part of TECHO5 and not affiliated with Amazon.
+MIT, see [LICENSE](LICENSE). This is a community project, not an official part of TECHO5, and not affiliated with Amazon.
