@@ -1,4 +1,4 @@
-# TECHO5 Manager
+# TECHO5 Device Manager
 
 A Home Assistant dashboard card for [**TECHO5**](https://github.com/HuskerMinion/techo5) by [HuskerMinion](https://github.com/HuskerMinion), and only for TECHO5. It sets all your Echos at once, all of one model or room, or a single one.
 

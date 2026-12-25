@@ -1,5 +1,5 @@
 {
-  "name": "TECHO5 Manager",
+  "name": "TECHO5 Device Manager",
   "filename": "techo5-manager-card.js",
   "content_in_root": true,
   "homeassistant": "2025.7.0"

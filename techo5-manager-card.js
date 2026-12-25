@@ -786,6 +786,6 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
 if (globalThis.customElements && !customElements.get("techo5-manager-card")) {
   customElements.define("techo5-manager-card", Techo5ManagerCard);
-  (window.customCards ??= []).push({ type: "techo5-manager-card", name: "TECHO5 Manager", description: "Set all your TECHO5 Echos together, by model or room, or one by one",
+  (window.customCards ??= []).push({ type: "techo5-manager-card", name: "TECHO5 Device Manager", description: "Set all your TECHO5 Echos together, by model or room, or one by one",
     documentationURL: "https://github.com/gitze/techo5-manager-card" });
 }
