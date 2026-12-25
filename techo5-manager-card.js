@@ -710,7 +710,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     } }));
     const out = h("output", { textContent: mixed ? this._t.mixed : this._text(first, value) });
     return box(h("input", { key, type: "range", ariaLabel, min: a.min, max: a.max, step: a.step, value,
-      oninput: (e) => { out.textContent = this._text(first, e.target.value); }, onchange: (e) => set(e.target.value),
+      // Safari does not focus a slider by itself, and without focus a new state would redraw it in the middle of a drag (_soon).
+      onmousedown: (e) => setTimeout(() => e.target.focus({ preventScroll: true })),
+      oninput: (e) => { e.target.focus({ preventScroll: true }); out.textContent = this._text(first, e.target.value); }, onchange: (e) => set(e.target.value),
       onclick: (e) => mixed && set(e.target.value) }), out); // no change event for the value it already shows
   }
 
