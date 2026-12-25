@@ -7,6 +7,8 @@ const OFFLINE = [undefined, "unavailable"];
 const MANY = 10; // from this many Echos on: small tiles, groups as buttons, opened rows show what differs first
 // Ask once too often rather than once too little: microphone, camera, network, access, updates.
 export const SENSITIVE = /microphone|mikrofon|ssh|remote|setup page|sharing|certificate|drop in|encryption|baby|takes|clips|update|calls?\b|presence|person|gesture|camera|adb|web access|tailscale|\block|pairing|proxy|voice text|wake word on home|recordings|wi-fi|5 ghz|secure conn/i;
+// Switches that let someone in from the network or drop a protection: opened one Echo at a time, closed for all.
+export const DOOR = /^(ssh|remote (api|adb|setup)|setup page|(camera|screen) web access|camera streaming|live camera video|allow drop in|tailscale|skip certificate checks|phone without encryption)$/i;
 const NAME = /\bname$/i; // a text that names one Echo: never the same for several
 
 // Topics in display order. main: TECHO5's name → German label, always shown; everything else is under "more".
@@ -83,7 +85,7 @@ export const TEXT = {
     changes: (n, e) => `${n} ${n === 1 ? "change" : "changes"} on ${e} ${e === 1 ? "Echo" : "Echos"}`, review: "review", discard: "Discard", apply: "Apply", applying: "Applying …", yes: "Yes, apply", retry: "Try again",
     sensitive: (list) => `Affects microphone, camera, calls, network, access or updates: ${list}`, before: (v, names) => `was ${v}: ${names}`, sent: (names) => `sent to ${names}`, becomesOwn: "becomes an own value",
     left: (n) => `${n} ${n === 1 ? "Echo" : "Echos"} left out`, leftOut: (names, why) => `not set on ${names}: ${why}`, cannot: "does not offer this value",
-    matchAll: (n) => (n === 1 ? "Match this setting" : `Match all ${n} settings`), oneByOne: "Microphone, camera, calls, network, access and updates only one by one.", owns: "Own values", isSet: (n, e) => `Set: ${n} ${n === 1 ? "change" : "changes"} on ${e} ${e === 1 ? "Echo" : "Echos"}`, undo: "Undo", close: "Close",
+    matchAll: (n) => (n === 1 ? "Match this setting" : `Match all ${n} settings`), turnOff: "Turn off", openEach: "Turn on per Echo", oneByOne: "Microphone, camera, calls, network, access and updates only one by one.", owns: "Own values", isSet: (n, e) => `Set: ${n} ${n === 1 ? "change" : "changes"} on ${e} ${e === 1 ? "Echo" : "Echos"}`, undo: "Undo", close: "Close",
     unconfirmed: "not confirmed by the Echo", pinFailed: (e) => `Own value not remembered: ${e}`,
   },
   de: {
@@ -103,7 +105,7 @@ export const TEXT = {
     changes: (n, e) => `${n} ${n === 1 ? "Änderung" : "Änderungen"} auf ${e} ${e === 1 ? "Echo" : "Echos"}`, review: "ansehen", discard: "Verwerfen", apply: "Übernehmen", applying: "Wird gesetzt …", yes: "Ja, übernehmen", retry: "Nochmals versuchen",
     sensitive: (list) => `Betrifft Mikrofon, Kamera, Anrufe, Netzwerk, Zugang oder Updates: ${list}`, before: (v, names) => `bisher ${v}: ${names}`, sent: (names) => `gesendet an ${names}`, becomesOwn: "wird eigener Wert",
     left: (n) => `${n} ${n === 1 ? "Echo" : "Echos"} ausgelassen`, leftOut: (names, why) => `nicht gesetzt auf ${names}: ${why}`, cannot: "kennt diesen Wert nicht",
-    matchAll: (n) => (n === 1 ? "Diese Einstellung angleichen" : `Alle ${n} Einstellungen angleichen`), oneByOne: "Mikrofon, Kamera, Anrufe, Netzwerk, Zugang und Updates nur einzeln.", owns: "Eigene Werte", isSet: (n, e) => `Gesetzt: ${n} ${n === 1 ? "Änderung" : "Änderungen"} auf ${e} ${e === 1 ? "Echo" : "Echos"}`, undo: "Rückgängig", close: "Schliessen",
+    matchAll: (n) => (n === 1 ? "Diese Einstellung angleichen" : `Alle ${n} Einstellungen angleichen`), turnOff: "Ausschalten", openEach: "Nur je Echo einschalten", oneByOne: "Mikrofon, Kamera, Anrufe, Netzwerk, Zugang und Updates nur einzeln.", owns: "Eigene Werte", isSet: (n, e) => `Gesetzt: ${n} ${n === 1 ? "Änderung" : "Änderungen"} auf ${e} ${e === 1 ? "Echo" : "Echos"}`, undo: "Rückgängig", close: "Schliessen",
     unconfirmed: "vom Echo nicht bestätigt", pinFailed: (e) => `Eigener Wert nicht gemerkt: ${e}`,
   },
 };
@@ -150,7 +152,7 @@ export function build(entries, devices, states, labelId, lang = "en") {
     if (!rows.has(key)) {
       const group = PARTS[id.match(/^\/(\d+)\//)?.[1]] ?? "";
       const shown = e.original_name ?? e.entity_id, name = HA_NAMES[id] ?? shown;
-      rows.set(key, { key, domain, readOnly, single: domain === "text" && NAME.test(name), group, name, ...place(group, name, lang, shown), cells: new Map() });
+      rows.set(key, { key, domain, readOnly, single: domain === "text" && NAME.test(name), door: domain === "switch" && DOOR.test(name), group, name, ...place(group, name, lang, shown), cells: new Map() });
     }
     rows.get(key).cells.set(main, { id: e.entity_id, dev: main, pinned: !!labelId && (e.labels || []).includes(labelId) });
   }
@@ -295,7 +297,7 @@ const STYLE = `
   .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { padding: 6px 13px; } .seg button + button { border-left: 1px solid var(--line); }
   .seg button[aria-pressed=true] { background: var(--acc); color: var(--text-primary-color, #fff); }
-  .mixed > :not(output) { opacity: .55; } .ctl :disabled { opacity: .5; cursor: default; }
+  .mixed > :not(output, .btn) { opacity: .55; } .ctl :disabled { opacity: .5; cursor: default; }
   .rest { display: block; width: 100%; padding: 12px; margin-top: 10px; border-radius: var(--r); color: var(--acc); }
   .rest:hover { background: color-mix(in srgb, var(--acc) 7%, transparent); }
   .none { padding: 40px 20px; text-align: center; color: var(--soft); }
@@ -437,6 +439,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _note(row, cells, value) {
+    if (row.door && value === "on" && cells.length > 1) return;
     this._done = null;
     const everyone = !this._scope && cells.length > 1;
     const rest = this._common(row, [...row.cells.values()].filter((c) => !cells.includes(c)));
@@ -614,7 +617,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     if (seen.others.length > 5) others.push(h("span", { className: "chip", textContent: t.moreValues(seen.others.length - 4) }));
     if (!others.length && !own.length) return null;
     const act = !others.length || this._scope || row.readOnly ? [] : [
-      !seen.mixed && h("button", { className: "link", key: `a${row.key}`, textContent: t.match, onclick: () => this._stage(row, cells, seen.value) }),
+      !seen.mixed && !(row.door && seen.value === "on") && h("button", { className: "link", key: `a${row.key}`, textContent: t.match, onclick: () => this._stage(row, cells, seen.value) }),
       this._hass.user?.is_admin && h("button", { className: "link", key: `k${row.key}`, textContent: t.keep, title: t.keepHint, onclick: () => this._pin(seen.others.flatMap((o) => o.cells), true) })];
     return h("div", { className: "chips" }, ...others, ...own, ...act, seen.mixed && h("button", { className: "link", key: `e${row.key}`, textContent: t.setEach, onclick: toggle }));
   }
@@ -647,6 +650,12 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     if (!first) return box(h("span", { className: "chip", textContent: this._t.offline }));
     if (row.readOnly) return box(h("span", { textContent: this._text(first, value) }));
     const key = `c${cells.length}${first.id}`, set = (v) => this._stage(row, cells, v), a = this._hass.states[first.id].attributes;
+    if (row.door && cells.length > 1) {
+      // For all Echos, "Match" already closes the few that are open.
+      const on = mixed || value === "on" || (this._scope && live.some((c) => this._value(c) === "on"));
+      return box(h("span", { className: "chip", textContent: on ? (mixed ? this._t.mixed : this._text(first, value)) : this._t.openEach }),
+        on && h("button", { key, className: "btn", ariaLabel: `${ariaLabel}: ${this._t.turnOff}`, textContent: this._t.turnOff, onclick: () => set("off") }));
+    }
     if (row.domain === "switch") return box(mixed && h("span", { className: "chip", textContent: this._t.mixed }),
       h("input", { key, type: "checkbox", role: "switch", className: "sw", ariaLabel, checked: value === "on", onchange: (e) => set(e.target.checked ? "on" : "off") }));
     if (row.domain === "select") {

@@ -73,6 +73,7 @@ ROOMS.slice(0, COUNT).forEach((room, i) => {
       if (domain === "switch" && /AirPlay|Spotify|Alarms|EQ|echo canc|noise|Screen|Nearest/.test(name)) st = "on";
       if (name.endsWith("Player name")) st = room;
       if (name === "Bass" && i === 1) st = 5;
+      if (name === "SSH" || (name === "Remote API" && i < 2)) st = "on";
       if (name === "Volume") st = [12, 12, 8, 12, 12, 9][i % 6];
       if (name === "Music during a turn" && i === 4) st = "Pause";
       put(dev, `/${no}/${domain}/${name}`, domain, name, st, a);

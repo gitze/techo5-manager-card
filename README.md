@@ -40,6 +40,7 @@ From ten Echos on, the tiles get smaller and you can also choose by floor and ro
 - It sends one call per Echo. If one fails, the others still get the value and the card names the one that failed.
 - An Echo that is offline, or whose model does not offer the value, is left out, and the card says which one and why. It does not get the value later.
 - Changes to the microphone, camera, calls, network, access or updates need a second confirmation. **Match all** leaves them alone, so you match them one by one.
+- What lets someone in, like SSH, the Remote API, the setup page or web access to the camera, can only be turned on for one Echo at a time. Turning it off works for all together.
 - A name, like the player name of the Squeezelite add-on, can only be set on one Echo at a time.
 - Firmware updates are shown, but you install them in Home Assistant's own update dialog.
 - The card speaks English and German, following the language set in Home Assistant. Less common settings keep the name the device gives them.

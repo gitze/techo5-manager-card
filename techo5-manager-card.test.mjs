@@ -1,7 +1,7 @@
 // node --test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accepts, build, byValue, call, common, groups, langOf, place, same, SENSITIVE, TEXT, TOPICS, typeOf } from "./techo5-manager-card.js";
+import { accepts, build, byValue, call, common, groups, langOf, place, same, DOOR, SENSITIVE, TEXT, TOPICS, typeOf } from "./techo5-manager-card.js";
 
 const mac = ["aa:aa:aa:aa:aa:aa", "bb:bb:bb:bb:bb:bb", "cc:cc:cc:cc:cc:cc"];
 const devices = {
@@ -126,4 +126,13 @@ test("a name belongs to one Echo, other texts can be shared", () => {
 test("asks before anything that listens, watches, keeps, or takes an Echo off the network", () => {
   for (const name of ["Microphone mute", "SSH", "Setup page", "Camera streaming", "Recordings kept", "Keep wake clips", "Wi-Fi quiet hours", "Wi-Fi quiet hours start", "Prefer 5 GHz", "Bluetooth Secure Connections", "Update channel"]) assert.match(name, SENSITIVE);
   for (const name of ["Bass", "Quiet hours", "Snooze length", "AirPlay", "Clock style"]) assert.doesNotMatch(name, SENSITIVE);
+});
+
+test("what lets someone in is opened per Echo, and always asked for", () => {
+  for (const name of ["SSH", "Remote API", "Remote setup", "Setup page", "Camera web access", "Screen web access", "Camera streaming", "Live camera video", "Allow Drop In", "Tailscale", "Skip certificate checks", "Phone without encryption"]) {
+    assert.match(name, DOOR);
+    assert.match(name, SENSITIVE, name);
+  }
+  // More protection, not less, or no access at all: together as before.
+  for (const name of ["Setup page HTTPS", "Setup page over VPN only", "Bluetooth Secure Connections", "Settings lock", "Camera sound", "AirPlay"]) assert.doesNotMatch(name, DOOR);
 });
