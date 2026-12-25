@@ -5,8 +5,9 @@ const PINS = { en: "Echo own value", de: "Echo eigen" }; // HA label on an entit
 const DOMAINS = ["switch", "select", "number", "text"];
 const OFFLINE = [undefined, "unavailable"];
 const MANY = 10; // from this many Echos on: small tiles, groups as buttons, opened rows show what differs first
-// Ask once too often rather than once too little: microphone, camera, access, updates.
-const SENSITIVE = /microphone|mikrofon|ssh|remote|setup page|sharing|certificate|drop in|encryption|baby|takes|clips|update|calls?\b|presence|person|gesture|camera|adb|web access|tailscale|lock|pairing|proxy|voice text|wake word on home/i;
+// Ask once too often rather than once too little: microphone, camera, network, access, updates.
+export const SENSITIVE = /microphone|mikrofon|ssh|remote|setup page|sharing|certificate|drop in|encryption|baby|takes|clips|update|calls?\b|presence|person|gesture|camera|adb|web access|tailscale|\block|pairing|proxy|voice text|wake word on home|recordings|wi-fi|5 ghz|secure conn/i;
+const NAME = /\bname$/i; // a text that names one Echo: never the same for several
 
 // Topics in display order. main: TECHO5's name → German label, always shown; everything else is under "more".
 export const TOPICS = [
@@ -80,7 +81,9 @@ export const TEXT = {
     eachOwn: "Every Echo has its own value", each: "Per Echo", eachOf: (title) => `${title} per Echo`, setEach: "Set per Echo", own: "own", second: (name) => `${name}, 2nd assistant`,
     match: "Match", keep: "Keep", keepHint: "Remember as own values", asAll: "same as all", asAllIs: (v) => `Same as all: ${v}`, ownValue: "own value", differs: "differs", again: "Same as all again",
     changes: (n, e) => `${n} ${n === 1 ? "change" : "changes"} on ${e} ${e === 1 ? "Echo" : "Echos"}`, review: "review", discard: "Discard", apply: "Apply", applying: "Applying …", yes: "Yes, apply", retry: "Try again",
-    sensitive: (list) => `Affects microphone, camera, calls, access or updates: ${list}`, before: (v, names) => `was ${v}: ${names}`, sent: (names) => `sent to ${names}`, becomesOwn: "becomes an own value",
+    sensitive: (list) => `Affects microphone, camera, calls, network, access or updates: ${list}`, before: (v, names) => `was ${v}: ${names}`, sent: (names) => `sent to ${names}`, becomesOwn: "becomes an own value",
+    left: (n) => `${n} ${n === 1 ? "Echo" : "Echos"} left out`, leftOut: (names, why) => `not set on ${names}: ${why}`, cannot: "does not offer this value",
+    matchAll: (n) => (n === 1 ? "Match this setting" : `Match all ${n} settings`), oneByOne: "Microphone, camera, calls, network, access and updates only one by one.", owns: "Own values", isSet: (n, e) => `Set: ${n} ${n === 1 ? "change" : "changes"} on ${e} ${e === 1 ? "Echo" : "Echos"}`, undo: "Undo", close: "Close",
     unconfirmed: "not confirmed by the Echo", pinFailed: (e) => `Own value not remembered: ${e}`,
   },
   de: {
@@ -98,7 +101,9 @@ export const TEXT = {
     eachOwn: "Jedes Echo hat einen eigenen Wert", each: "Je Echo", eachOf: (title) => `${title} je Echo`, setEach: "Je Echo einstellen", own: "eigen", second: (name) => `${name}, 2. Assistent`,
     match: "Angleichen", keep: "So lassen", keepHint: "Als eigene Werte merken", asAll: "wie alle", asAllIs: (v) => `Wie alle: ${v}`, ownValue: "eigener Wert", differs: "weicht ab", again: "Wieder wie alle",
     changes: (n, e) => `${n} ${n === 1 ? "Änderung" : "Änderungen"} auf ${e} ${e === 1 ? "Echo" : "Echos"}`, review: "ansehen", discard: "Verwerfen", apply: "Übernehmen", applying: "Wird gesetzt …", yes: "Ja, übernehmen", retry: "Nochmals versuchen",
-    sensitive: (list) => `Betrifft Mikrofon, Kamera, Anrufe, Zugang oder Updates: ${list}`, before: (v, names) => `bisher ${v}: ${names}`, sent: (names) => `gesendet an ${names}`, becomesOwn: "wird eigener Wert",
+    sensitive: (list) => `Betrifft Mikrofon, Kamera, Anrufe, Netzwerk, Zugang oder Updates: ${list}`, before: (v, names) => `bisher ${v}: ${names}`, sent: (names) => `gesendet an ${names}`, becomesOwn: "wird eigener Wert",
+    left: (n) => `${n} ${n === 1 ? "Echo" : "Echos"} ausgelassen`, leftOut: (names, why) => `nicht gesetzt auf ${names}: ${why}`, cannot: "kennt diesen Wert nicht",
+    matchAll: (n) => (n === 1 ? "Diese Einstellung angleichen" : `Alle ${n} Einstellungen angleichen`), oneByOne: "Mikrofon, Kamera, Anrufe, Netzwerk, Zugang und Updates nur einzeln.", owns: "Eigene Werte", isSet: (n, e) => `Gesetzt: ${n} ${n === 1 ? "Änderung" : "Änderungen"} auf ${e} ${e === 1 ? "Echo" : "Echos"}`, undo: "Rückgängig", close: "Schliessen",
     unconfirmed: "vom Echo nicht bestätigt", pinFailed: (e) => `Eigener Wert nicht gemerkt: ${e}`,
   },
 };
@@ -145,7 +150,7 @@ export function build(entries, devices, states, labelId, lang = "en") {
     if (!rows.has(key)) {
       const group = PARTS[id.match(/^\/(\d+)\//)?.[1]] ?? "";
       const shown = e.original_name ?? e.entity_id, name = HA_NAMES[id] ?? shown;
-      rows.set(key, { key, domain, readOnly, group, name, ...place(group, name, lang, shown), cells: new Map() });
+      rows.set(key, { key, domain, readOnly, single: domain === "text" && NAME.test(name), group, name, ...place(group, name, lang, shown), cells: new Map() });
     }
     rows.get(key).cells.set(main, { id: e.entity_id, dev: main, pinned: !!labelId && (e.labels || []).includes(labelId) });
   }
@@ -201,6 +206,7 @@ function h(tag, props = {}, ...children) {
   el.append(...children.filter((c) => c != null && c !== false));
   return el;
 }
+const risky = (s) => SENSITIVE.test(`${s.row.group} ${s.row.name}`);
 const icon = (name) => h("ha-icon", { icon: name });
 
 // The devices from the front, flat ones from above. The light ring (class="led") shows the state.
@@ -262,8 +268,8 @@ const STYLE = `
   nav span { flex: 1; } nav hr { border: 0; border-top: 1px solid var(--line); margin: 8px 4px; }
   nav i { font-style: normal; font-size: 12px; color: var(--warn); }
 
-  h1 { font-size: 22px; font-weight: 500; margin: 2px 0; } h2 { font-size: 15px; font-weight: 500; margin: 22px 0 8px; }
-  .lead { color: var(--soft); margin: 0 0 14px; } .lead a, .link { color: var(--acc); text-decoration: none; cursor: pointer; }
+  h1 { font-size: 22px; font-weight: 500; margin: 2px 0; } h1.next { margin-top: 34px; } h2 { font-size: 15px; font-weight: 500; margin: 22px 0 8px; }
+  .lead { color: var(--soft); margin: 0 0 14px; } .btn + .lead { margin-top: 8px; } .lead a, .link { color: var(--acc); text-decoration: none; cursor: pointer; }
   .link:hover, .lead a:hover { text-decoration: underline; } .lead .link, .lead a { margin-right: 10px; }
   .list { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
   .set { padding: 13px 18px; } .set + .set { border-top: 1px solid var(--line); }
@@ -298,7 +304,7 @@ const STYLE = `
   .bar > div { pointer-events: auto; max-width: 860px; margin: 0 auto; background: var(--bg); border: 1px solid var(--acc); border-radius: var(--r); box-shadow: 0 6px 24px #0004; padding: 12px 16px; }
   .bar ul { list-style: none; margin: 0 0 10px; padding: 0 0 6px; max-height: 32vh; overflow: auto; border-bottom: 1px solid var(--line); }
   .bar li { padding: 5px 0; } .bar li small { color: var(--soft); display: block; }
-  .foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .foot > :first-child { flex: 1; text-align: left; }
+  .foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .foot > :first-child { flex: 1; text-align: left; } .foot small { display: block; }
   .btn { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); } .btn.go { background: var(--acc); border-color: var(--acc); color: var(--text-primary-color, #fff); font-weight: 500; }
   .btn:disabled { opacity: .5; cursor: default; }
 
@@ -322,7 +328,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _scope = null; // null = all, else a Set of device ids
   _multi = false; // a tap adds or removes an Echo
   _open = new Map(); // open row → devices it shows at first; null = all
-  _staged = new Map(); // entity_id → { row, cell, value, own, sent, error }
+  _staged = new Map(); // entity_id → { row, cell, value, own, sent, error, before, wasOwn }
+  _left = new Map(); // entity_id → { row, cell, why }: chosen, but cannot take the value
+  _done = null; // what the last "Apply" set, for "Undo"
 
   static getStubConfig() { return {}; }
   setConfig() {}
@@ -411,27 +419,51 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
   _cells(row) { return [...row.cells.values()].filter((c) => !this._scope || this._scope.has(c.dev)); }
 
+  // A name has nothing in common with the others.
+  _common(row, cells = row.cells.values()) { return row.single ? { value: undefined, mixed: false, others: [] } : common(cells, this._value); }
+
   // Does anything in the selection differ that is not marked as own?
   _differs(row) {
-    const { value, mixed, others } = common(row.cells.values(), this._value);
+    if (row.single) return false;
+    const { value, mixed, others } = this._common(row);
     if (!this._scope) return others.length > 0;
     return !mixed && this._cells(row).some((c) => !c.pinned && !OFFLINE.includes(this._value(c)) && !same(this._value(c), value));
   }
 
   // Only noted here; "Apply" sends it.
   _stage(row, cells, value) {
+    this._note(row, cells, value);
+    this._draw();
+  }
+
+  _note(row, cells, value) {
+    this._done = null;
     const everyone = !this._scope && cells.length > 1;
-    const rest = common([...row.cells.values()].filter((c) => !cells.includes(c)), this._value);
+    const rest = this._common(row, [...row.cells.values()].filter((c) => !cells.includes(c)));
     for (const cell of cells) {
       const st = this._hass.states[cell.id];
       if (everyone && cell.pinned) continue;
-      if (!accepts(row.domain, st, value)) continue;
+      this._left.delete(cell.id);
+      if (!accepts(row.domain, st, value)) {
+        this._staged.delete(cell.id);
+        this._left.set(cell.id, { row, cell, why: !st || OFFLINE.includes(st.state) ? this._t.offline : this._t.cannot });
+        continue;
+      }
       // A value set for some Echos that differs from the rest is meant to be their own.
       const own = everyone || rest.value === undefined ? cell.pinned : !same(value, rest.value);
       if (same(st.state, value) && own === cell.pinned) this._staged.delete(cell.id);
       else this._staged.set(cell.id, { row, cell, value, own });
     }
     this._armed = false;
+  }
+
+  // Everything that differs in the selection gets the value of the others.
+  _matchAll(rows) {
+    for (const row of rows) {
+      const { value } = this._common(row);
+      this._note(row, this._cells(row).filter((c) => !c.pinned && !OFFLINE.includes(this._value(c)) && !same(this._value(c), value)), value);
+    }
+    this._detail = true;
     this._draw();
   }
 
@@ -524,7 +556,11 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       [title, body] = [t.searchFor(this._find.value.trim()), hits.length ? byTopic(hits) : [h("p", { className: "none", textContent: t.noHits })]];
     } else if (!topic) {
       const hits = here.filter((r) => this._differs(r) || [...this._staged.values()].some((s) => s.row.key === r.key));
-      [title, body] = [t.diff, hits.length ? byTopic(hits) : [h("p", { className: "none", textContent: t.noDiff })]];
+      const owns = here.filter((r) => !hits.includes(r) && this._cells(r).some((c) => c.pinned)), can = hits.filter((r) => !r.readOnly && this._differs(r) && !this._common(r).mixed);
+      const match = can.filter((r) => !risky({ row: r })); // nobody should unmute a microphone in a list of twenty changes
+      [title, body] = [t.diff, [match.length > 0 && h("button", { key: "matchall", className: "btn", textContent: t.matchAll(match.length), onclick: () => this._matchAll(match) }),
+        match.length < can.length && h("p", { className: "lead", textContent: t.oneByOne }),
+        ...(hits.length ? byTopic(hits) : [h("p", { className: "none", textContent: t.noDiff })]), owns.length > 0 && h("h1", { className: "next", textContent: t.owns }), ...(owns.length ? byTopic(owns) : [])].filter(Boolean)];
     } else {
       const mine = here.filter((r) => r.topic === topic.id), main = mine.filter((r) => r.main), rest = mine.filter((r) => !r.main);
       const [said, ...others] = new Set((main.length ? main : mine).map((r) => this._only(r)));
@@ -546,10 +582,10 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _list(rows, said) {
     const t = this._t;
     return h("div", { className: "list" }, ...rows.map((row) => {
-      const cells = this._cells(row), all = [...row.cells.values()], shared = common(all, this._value);
+      const cells = this._cells(row), all = [...row.cells.values()], shared = this._common(row, all);
       const many = cells.length > 1, open = many && this._open.has(row.key);
-      const scoped = this._scope ? common(cells.map((c) => ({ ...c, pinned: false })), this._value) : shared;
-      const locked = !this._scope && many && cells.every((c) => c.pinned);
+      const scoped = this._scope ? this._common(row, cells.map((c) => ({ ...c, pinned: false }))) : shared;
+      const locked = many && (row.single || (!this._scope && cells.every((c) => c.pinned)));
       const toggle = () => {
         const odd = cells.filter((c) => this._staged.has(c.id) || c.pinned || (!OFFLINE.includes(this._value(c)) && !same(this._value(c), shared.value))).map((c) => c.dev);
         // Fixed when opening, so that no line vanishes while you set it.
@@ -587,7 +623,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _tag(row, cell, shared, className = "tag") {
     const t = this._t;
     const v = this._value(cell), st = this._staged.get(cell.id), own = st ? st.own : cell.pinned;
-    if (row.cells.size < 2 || OFFLINE.includes(v)) return className === "tag" ? h("span", { className }) : null;
+    if (row.single || row.cells.size < 2 || OFFLINE.includes(v)) return className === "tag" ? h("span", { className }) : null;
     const alike = shared.value !== undefined && same(v, shared.value);
     if (!own && (alike || shared.mixed)) return className === "tag" ? h("span", { className, textContent: alike && !shared.mixed ? t.asAll : "" }) : null;
     const can = !row.readOnly && shared.value !== undefined && !shared.mixed;
@@ -633,37 +669,73 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _drawBar() {
     const t = this._t;
     // Confirmed by the Echo: done.
-    for (const [id, s] of this._staged) if (s.sent && !s.error && same(this._hass.states[id]?.state, s.value)) this._staged.delete(id);
+    for (const [id, s] of this._staged) if (s.sent && same(this._hass.states[id]?.state, s.value)) { s.error = undefined; this._staged.delete(id); }
     const list = [...this._staged.values()];
-    this._bar.hidden = !list.length;
-    if (!list.length) { this._detail = this._armed = false; return this._bar.replaceChildren(); }
+    if (!list.length) return this._drawDone();
+    this._bar.hidden = false;
     const lines = new Map();
     for (const s of list) {
       const k = `${s.row.key}|${s.value}|${s.error ?? ""}|${!!s.sent}|${s.own && !s.cell.pinned}`;
       lines.set(k, [...(lines.get(k) ?? []), s]);
     }
-    const bad = list.some((s) => s.error), busy = list.some((s) => s.sent && !s.error), danger = list.filter((s) => SENSITIVE.test(`${s.row.group} ${s.row.name}`));
-    const n = new Set(list.map((s) => s.row.key)).size, e = new Set(list.map((s) => s.cell.dev)).size;
+    const bad = list.some((s) => s.error), busy = list.some((s) => s.sent && !s.error), danger = list.filter(risky);
+    const left = [...this._left.values()].filter((l) => list.some((s) => s.row.key === l.row.key));
     const detail = this._detail || bad || this._armed;
     const items = [...lines.values()].map((l) => {
       const cells = l.map((s) => s.cell), all = this._names(cells, Infinity), { row, cell, value, own, sent, error } = l[0];
       const before = () => byValue(cells, (c) => this._hass.states[c.id]?.state).map((o) => t.before(this._text(o.cells[0], o.value), this._names(o.cells, Infinity))).join("; ");
       return h("li", {}, `${row.title}: ${this._text(cell, value)}`, h("small", { className: error ? "bad" : "",
-        textContent: error ? `${all}: ${error}` : `${sent ? t.sent(all) : before()}${own && !cell.pinned ? ` (${t.becomesOwn})` : ""}` }));
+        textContent: error ? `${all}: ${error}` : `${sent ? t.sent(all) : before()}${own && !cell.pinned ? ` (${t.becomesOwn})` : ""}` }),
+        ...this._leftOut(left.filter((x) => x.row.key === row.key)));
     });
     this._bar.replaceChildren(h("div", {}, detail && h("ul", {}, ...items),
       this._armed && h("p", { className: "warn", textContent: t.sensitive([...new Set(danger.map((s) => s.row.title))].join(", ")) }),
       h("div", { className: "foot" }, h("button", { key: "detail", ariaExpanded: String(!!detail), onclick: () => { this._detail = !this._detail; this._draw(); } },
-        `${t.changes(n, e)} `, h("span", { className: "link", textContent: detail ? "" : t.review })),
-        h("button", { key: "drop", className: "btn", disabled: busy, textContent: t.discard, onclick: () => { this._staged.clear(); this._draw(); } }),
+        `${t.changes(...this._count(list))}${left.length ? "," : ""} `, left.length > 0 && h("span", { className: "warn", textContent: `${t.left(this._count(left)[1])} ` }), h("span", { className: "link", textContent: detail ? "" : t.review })),
+        h("button", { key: "drop", className: "btn", disabled: busy, textContent: t.discard, onclick: () => { this._staged.clear(); this._left.clear(); this._draw(); } }),
         h("button", { key: "go", className: "btn go", disabled: busy, textContent: busy ? t.applying : this._armed ? t.yes : bad ? t.retry : t.apply,
-          onclick: () => { if (danger.length && !this._armed) { this._armed = true; this._draw(); } else this._apply(list); } }))));
+          onclick: () => { if (danger.length && !this._armed) { this._armed = true; this._draw(); } else this._apply(list, left); } }))));
+  }
+
+  _count(list) { return [new Set(list.map((s) => s.row.key)).size, new Set(list.map((s) => s.cell.dev)).size]; }
+  _leftOut(left) { return byValue(left, (l) => l.why).map((g) => h("small", { className: "warn", textContent: this._t.leftOut(this._names(g.cells.map((l) => l.cell), Infinity), g.value) })); }
+
+  // Everything is set: say so, and offer the way back until the next change.
+  _drawDone() {
+    const t = this._t, set = [...(this._done?.items ?? [])].filter((s) => !s.error);
+    this._detail = this._armed = false;
+    this._left.clear();
+    this._bar.hidden = !set.length;
+    if (!set.length) return this._bar.replaceChildren();
+    this._bar.replaceChildren(h("div", { role: "status" }, h("div", { className: "foot" },
+      h("span", {}, t.isSet(...this._count(set)), ...this._leftOut(this._done.left)),
+      h("button", { key: "close", className: "btn", textContent: t.close, onclick: () => { this._done = null; this._draw(); } }),
+      h("button", { key: "undo", className: "btn", textContent: t.undo, onclick: () => this._undo(set.filter((s) => s.before !== "unknown")) }))));
+  }
+
+  // The old values go through the same bar, so opening an access again is asked for as well.
+  async _undo(set) {
+    this._done = null;
+    this._bar.hidden = true;
+    await this._pinning; // or a mark that is just being written would stay
+    for (const { row, cell, before, wasOwn } of set) {
+      const now = this._model.rows.find((r) => r.key === row.key)?.cells.get(cell.dev);
+      if (now) this._staged.set(now.id, { row, cell: now, value: before, own: wasOwn });
+    }
+    const list = [...this._staged.values()];
+    if (list.some(risky)) { this._armed = true; this._draw(); } else this._apply(list);
   }
 
   // One call per Echo, so that an error does not hold up the others and is shown at the right device.
-  async _apply(list) {
+  async _apply(list, left = []) {
     this._armed = false;
-    for (const s of list) { s.sent = true; s.error = undefined; }
+    this._done = { items: new Set([...(this._done?.items ?? []), ...list]), left };
+    for (const s of list) {
+      s.before ??= this._hass.states[s.cell.id]?.state;
+      s.wasOwn ??= s.cell.pinned;
+      s.sent = true;
+      s.error = undefined;
+    }
     this._draw();
     await Promise.all(list.map(async (s) => {
       const [service, data] = call(s.row.domain, s.value);
@@ -677,7 +749,8 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     }, 8000);
     this._draw();
     const good = list.filter((s) => !s.error && s.own !== s.cell.pinned);
-    for (const own of [true, false]) await this._pin(good.filter((s) => s.own === own).map((s) => s.cell), own);
+    this._pinning = (async () => { for (const own of [true, false]) await this._pin(good.filter((s) => s.own === own).map((s) => s.cell), own); })();
+    await this._pinning;
   }
 
   async _pin(cells, own) {

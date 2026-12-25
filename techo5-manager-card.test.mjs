@@ -1,7 +1,7 @@
 // node --test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accepts, build, byValue, call, common, groups, langOf, place, same, TEXT, TOPICS, typeOf } from "./techo5-manager-card.js";
+import { accepts, build, byValue, call, common, groups, langOf, place, same, SENSITIVE, TEXT, TOPICS, typeOf } from "./techo5-manager-card.js";
 
 const mac = ["aa:aa:aa:aa:aa:aa", "bb:bb:bb:bb:bb:bb", "cc:cc:cc:cc:cc:cc"];
 const devices = {
@@ -115,4 +115,15 @@ test("entities Home Assistant names itself are recognised in any language, sub-d
   const { rows } = build([...entries, ...more], devices, { ...states, "select.w0": { state: "A", attributes: { options: ["A"] } }, "select.w1": { state: "A", attributes: { options: ["A"] } } }, "pin", "en");
   const row = rows.find((r) => r.domain === "select");
   assert.deepEqual([row.title, row.topic, row.cells.size], ["Wake word", "wake", 2]);
+});
+
+test("a name belongs to one Echo, other texts can be shared", () => {
+  const text = (dev, i, name) => ({ ...bass(dev, i, `text.${dev}_${name}`), unique_id: `${mac[i]}/0/text/${name}`, original_name: name });
+  const { rows } = build([text("a", 0, "Player name"), text("b", 1, "Player name"), text("a", 0, "Snapcast server")], devices, {});
+  assert.deepEqual(rows.map((r) => [r.name, r.single]), [["Player name", true], ["Snapcast server", false]]);
+});
+
+test("asks before anything that listens, watches, keeps, or takes an Echo off the network", () => {
+  for (const name of ["Microphone mute", "SSH", "Setup page", "Camera streaming", "Recordings kept", "Keep wake clips", "Wi-Fi quiet hours", "Wi-Fi quiet hours start", "Prefer 5 GHz", "Bluetooth Secure Connections", "Update channel"]) assert.match(name, SENSITIVE);
+  for (const name of ["Bass", "Quiet hours", "Snooze length", "AirPlay", "Clock style"]) assert.doesNotMatch(name, SENSITIVE);
 });

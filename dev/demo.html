@@ -34,7 +34,7 @@ const DATA = {
  ],
  "": [
   0,
-  "nu:Volume=12,0,30;nu:Ring volume=15,0,30;nu:Alarm ring length=10,1,60;nu:Snooze length=9,1,30;nu:Metrics interval=60,10,600;nu:Wake light minutes=0,0,60;se:Alarm sound=Home Assistant/Beeps/Chimes/Bells/Birds;se:Alarm gets louder=Full at once/Over 30 seconds/Over 1 minute;se:Sleep timer=Off/15 minutes/30 minutes/45 minutes;se:Update channel=stable/dev;se:Call ring=Old phone/Chime/Your own;sw:AirPlay;sw:AirPlay 2;sw:Alarms on;sw:Allow Drop In;sw:Baby monitor;sw:Bluetooth pairing;sw:Bluetooth phone;sw:Bluetooth proxy;sw:Call contacts by voice;sw:DLNA;sw:Install updates automatically;sw:Intercom do not disturb;sw:Nearest device answers;sw:Remote API;sw:SSH;sw:Settings sharing;sw:Setup page;sw:Setup page HTTPS;sw:Spotify Connect;sw:Wi-Fi quiet hours;se:Wi-Fi quiet hours start=00:00/00:15/00:30/00:45;se:Squeezelite Player=On/Off;te:Replies play on"
+  "nu:Volume=12,0,30;nu:Ring volume=15,0,30;nu:Alarm ring length=10,1,60;nu:Snooze length=9,1,30;nu:Metrics interval=60,10,600;nu:Wake light minutes=0,0,60;se:Alarm sound=Home Assistant/Beeps/Chimes/Bells/Birds;se:Alarm gets louder=Full at once/Over 30 seconds/Over 1 minute;se:Sleep timer=Off/15 minutes/30 minutes/45 minutes;se:Update channel=stable/dev;se:Call ring=Old phone/Chime/Your own;sw:AirPlay;sw:AirPlay 2;sw:Alarms on;sw:Allow Drop In;sw:Baby monitor;sw:Bluetooth pairing;sw:Bluetooth phone;sw:Bluetooth proxy;sw:Call contacts by voice;sw:DLNA;sw:Install updates automatically;sw:Intercom do not disturb;sw:Nearest device answers;sw:Remote API;sw:SSH;sw:Settings sharing;sw:Setup page;sw:Setup page HTTPS;sw:Spotify Connect;sw:Wi-Fi quiet hours;se:Wi-Fi quiet hours start=00:00/00:15/00:30/00:45;se:Squeezelite Player=On/Off;te:Replies play on;te:Squeezelite Player name"
  ]
 };
 const SHOW = "sw:Screen auto-brightness;sw:Night mode;sw:Screen power;sw:Weather alerts;sw:Lyrics;sw:Camera web access;sw:Slideshow shuffle;sw:Week view;sw:Presence detection;sw:Person detection;sw:Gestures;sw:Camera streaming;sw:Tailscale;te:Slideshow source;se:Slideshow=Off/Folder/Immich;se:Clock style=Digital/Analog/Flip/Big/Word;se:Clock format=24 h/12 h;se:Theme mode=Dark/Light/By the sun;se:Dashboard=Off/Tiles/Home Assistant;se:Screen language=English/Deutsch/Français/Italiano/Español;se:Screen text size=Normal/Large/Largest;nu:Screensaver idle wait=60,10,600;nu:Night light brightness=10,0,100";
@@ -71,6 +71,7 @@ ROOMS.slice(0, COUNT).forEach((room, i) => {
       if (domain === "number") { const [d, min, max] = v.split(","); a = { min: +min, max: +max, step: +max <= 3 ? 0.05 : 1 }; st = d === "T" ? [0, 2, 1][i % 3] : d; }
       if (domain === "text") { a = { min: 0, max: 100 }; st = ""; }
       if (domain === "switch" && /AirPlay|Spotify|Alarms|EQ|echo canc|noise|Screen|Nearest/.test(name)) st = "on";
+      if (name.endsWith("Player name")) st = room;
       if (name === "Bass" && i === 1) st = 5;
       if (name === "Volume") st = [12, 12, 8, 12, 12, 9][i % 6];
       if (name === "Music during a turn" && i === 4) st = "Pause";

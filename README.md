@@ -14,12 +14,15 @@ With several Echos, changing the bass or the wake word threshold everywhere mean
 2. Pick a topic on the left, or search for a setting by name.
 3. Change what you want. Nothing is sent yet.
 4. Press **Apply**. **review** first shows every change with the old values.
+5. Changed your mind? **Undo** brings the old values back, until you make the next change.
 
 The arrow on the right of a setting opens its value on each Echo:
 
 ![Volume on each Echo, and two changes waiting to be applied](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/changes.png)
 
-An orange number counts settings that differ between your Echos. **Differences** lists them all. For each you can **Match** the Echos to the common value, or **Keep** the difference as an own value.
+An orange number counts settings that differ between your Echos. **Differences** lists them all. For each you can **Match** the Echos to the common value, or **Keep** the difference as an own value. **Match all** prepares every setting that has a common value, and still sends nothing before you press Apply. Own values are listed below the differences:
+
+![The differences, with Match all, and an own value below](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/differences.png)
 
 On a phone:
 
@@ -35,8 +38,9 @@ From ten Echos on, the tiles get smaller and you can also choose by floor and ro
 - It shows switches, selects, numbers and text settings. Settings that a new TECHO5 version adds appear by themselves.
 - It shows only what an Echo has. A Show has no light ring, a Dot has no screen.
 - It sends one call per Echo. If one fails, the others still get the value and the card names the one that failed.
-- An Echo that is offline is skipped. It does not get the value later.
-- Changes to the microphone, camera, calls, access or updates need a second confirmation.
+- An Echo that is offline, or whose model does not offer the value, is left out, and the card says which one and why. It does not get the value later.
+- Changes to the microphone, camera, calls, network, access or updates need a second confirmation. **Match all** leaves them alone, so you match them one by one.
+- A name, like the player name of the Squeezelite add-on, can only be set on one Echo at a time.
 - Firmware updates are shown, but you install them in Home Assistant's own update dialog.
 - The card speaks English and German, following the language set in Home Assistant. Less common settings keep the name the device gives them.
 
