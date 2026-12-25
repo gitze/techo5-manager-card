@@ -50,7 +50,7 @@ From ten Echos on, the tiles get smaller and you can also choose by floor and ro
 You need:
 
 - one or more devices running [TECHO5](https://github.com/HuskerMinion/techo5#install). The card does nothing without them.
-- Home Assistant 2025.7 or later, with these devices added through the ESPHome integration
+- Home Assistant 2026.8 or later, with these devices added through the ESPHome integration
 
 <!-- ha-marketplace:exclude-start -->
 ### Marketplace (Home Assistant 2026.11 and later)
