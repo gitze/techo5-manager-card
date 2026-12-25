@@ -116,6 +116,8 @@ node --test
 python3 -m http.server
 ```
 
+The tests also drive the demo in a headless Chrome. Without Chrome they skip that part. Set `CHROME` to the path of another Chromium browser.
+
 Then open `http://localhost:8000/dev/demo.html` for the card with a made-up Home Assistant. Add `?lang=de`, `&n=20`, `&dark` or `&off` to see other cases. The demo loads its icons from jsDelivr.
 
 To add a language, copy the `en` block in `TEXT`, translate it, and extend `langOf`, `PINS` and the topic titles.

@@ -76,7 +76,7 @@ export const TEXT = {
     search: "Search settings", searchFor: (q) => `Search: ${q}`, noHits: "No setting with this name.",
     diff: "Differences", diffs: (n) => `${n} with differences`, noDiff: "All the same. Own values do not count as differences.",
     forAll: "Applies to all Echos without their own value.", pick: "Tap the Echos above that you want to set together.", multi: "Select several", done: "Done",
-    forSome: (names) => `Applies to ${names} only. A value that differs from the others is kept as an own value.`,
+    forSome: (names) => `Applies to ${names} only.`, keeps: "A value that differs from the others is kept as an own value.",
     update: (title) => `Update ${title || ""} …`, device: "Open device in HA",
     only: (names) => `only on ${names}`, not: (names) => `not on ${names}`, exists: (where) => `Available ${where}.`, everywhere: "on all Echos",
     more: "More", moreSettings: (n) => `Show ${n} more ${n === 1 ? "setting" : "settings"}`, moreValues: (n) => `and ${n} more values`, moreEchos: (n) => `Show ${n} more ${n === 1 ? "Echo" : "Echos"}`,
@@ -96,7 +96,7 @@ export const TEXT = {
     search: "Einstellung suchen", searchFor: (q) => `Suche: ${q}`, noHits: "Keine Einstellung mit diesem Namen.",
     diff: "Abweichungen", diffs: (n) => `${n} mit Abweichung`, noDiff: "Alles gleich. Eigene Werte zählen nicht als Abweichung.",
     forAll: "Gilt für alle Echos ohne eigenen Wert.", pick: "Tippe oben die Echos an, die du gemeinsam einstellen willst.", multi: "Mehrere wählen", done: "Fertig",
-    forSome: (names) => `Gilt nur für ${names}. Weicht der Wert von den übrigen ab, bleibt er als eigener Wert.`,
+    forSome: (names) => `Gilt nur für ${names}.`, keeps: "Weicht der Wert von den übrigen ab, bleibt er als eigener Wert.",
     update: (title) => `${title || "Update"} aktualisieren …`, device: "Gerät in HA öffnen",
     only: (names) => `nur auf ${names}`, not: (names) => `nicht auf ${names}`, exists: (where) => `Gibt es ${where}.`, everywhere: "auf allen Echos",
     more: "Weitere", moreSettings: (n) => `${n} weitere ${n === 1 ? "Einstellung" : "Einstellungen"} anzeigen`, moreValues: (n) => `und ${n} weitere Werte`, moreEchos: (n) => (n === 1 ? "1 weiteres Echo anzeigen" : `${n} weitere Echos anzeigen`),
@@ -115,6 +115,9 @@ const nameOf = (d) => d.name_by_user || d.name || "";
 const short = (d) => nameOf(d).replace(/^Echo /, "");
 // "Echo Dot 5 (cannoli)" → "Dot 5", "Echo 2nd gen (radar)" → "Echo 2nd gen"
 export const typeOf = (d) => (d.model || "Echo").replace(/\s*\(.*/, "").replace(/^Echo (?=Dot|Show|Spot|Pop|Input)/, "");
+
+// Home Assistant rejects with an Error, a result message or, without a connection, a bare number.
+const why = (err) => err?.message ?? err?.error?.message ?? (err === 3 ? "Connection lost" : String(err));
 
 export function same(a, b) {
   if (a === b) return true;
@@ -334,6 +337,8 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _staged = new Map(); // entity_id → { row, cell, value, own, sent, error, before, wasOwn }
   _left = new Map(); // entity_id → { row, cell, why }: chosen, but cannot take the value
   _done = null; // what the last "Apply" set, for "Undo"
+  _marks = []; // confirmed, but not yet marked as own (or no longer own)
+  _pinning = Promise.resolve();
 
   static getStubConfig() { return {}; }
   setConfig() {}
@@ -345,15 +350,22 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     this._hass = hass;
     this._lang = langOf(hass);
     this._t = TEXT[this._lang];
+    if (this._model) this._confirm();
     if (!this._ready) this._start();
     else if (this._model && (!old || old.devices !== hass.devices || langOf(old) !== this._lang)) this._rebuild();
-    else if (this._ids?.some((id) => old.states[id] !== hass.states[id])) this._soon();
+    else if (this._ids?.some((id) => old.states[id] !== hass.states[id])) {
+      // Only the state tells that a text is a password, and it may come after the list.
+      this._ids.some((id) => hass.states[id]?.attributes.mode === "password") ? this._rebuild() : this._soon();
+    }
   }
 
   connectedCallback() { if (this._hass && !this._ready) this._start(); }
 
   disconnectedCallback() {
     this._ready = false;
+    clearTimeout(this._later);
+    // No more states from here on: mark what was sent without waiting for the Echo.
+    for (const s of this._staged.values()) if (s.sent && !s.error) this._mark(s);
     this._unsub?.then((off) => off()).catch(() => {});
     this._unsub = undefined;
   }
@@ -379,7 +391,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       this._labels = labels.filter((l) => !Object.values(PINS).includes(l.name));
       this._rebuild();
     } catch (err) {
-      this._main.replaceChildren(h("p", { className: "none bad", textContent: this._t.loadFailed(err.message) }));
+      if (!this._model) this._main.replaceChildren(h("p", { className: "none bad", textContent: this._t.loadFailed(why(err)) }));
+      clearTimeout(this._later);
+      if (this._ready) this._later = setTimeout(() => this._load(), 5000);
     }
   }
 
@@ -387,6 +401,10 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const m = this._model = build(this._entries, this._hass.devices, this._hass.states, this._label, this._lang);
     this._ids = [...m.rows.flatMap((r) => [...r.cells.values()].map((c) => c.id)),
       ...[...m.info.values()].flatMap((i) => [i.satellite, i.player, ...i.updates])].filter(Boolean);
+    // An Echo may be gone from Home Assistant.
+    const left = [...(this._scope ?? [])].filter((id) => m.info.has(id));
+    this._scope = left.length ? new Set(left) : null;
+    for (const list of [this._staged, this._left]) for (const [id, s] of list) if (!m.info.has(s.cell.dev)) list.delete(id);
     this._soon();
   }
 
@@ -419,7 +437,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
   _dev(id) { return this._model.echos.find((d) => d.id === id); }
   _names(cells, max = 6) {
-    const all = cells.map((c) => short(this._dev(c.dev)));
+    const all = cells.map((c) => this._dev(c.dev)).filter(Boolean).map(short);
     return all.length > max + 1 ? this._t.names(all.slice(0, max).join(", "), all.length - max) : all.join(", ");
   }
   _cells(row) { return [...row.cells.values()].filter((c) => !this._scope || this._scope.has(c.dev)); }
@@ -445,7 +463,8 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     if (row.door && value === "on" && cells.length > 1) return;
     this._done = null;
     const everyone = !this._scope && cells.length > 1;
-    const rest = this._common(row, [...row.cells.values()].filter((c) => !cells.includes(c)));
+    const all = [...row.cells.values()], admin = this._hass.user?.is_admin; // only an admin can mark own values
+    const rest = this._common(row, all.filter((c) => !cells.includes(c) && !this._staged.get(c.id)?.own));
     for (const cell of cells) {
       const st = this._hass.states[cell.id];
       if (everyone && cell.pinned) continue;
@@ -456,9 +475,16 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         continue;
       }
       // A value set for some Echos that differs from the rest is meant to be their own.
-      const own = everyone || rest.value === undefined ? cell.pinned : !same(value, rest.value);
+      const own = !admin || everyone || rest.value === undefined ? cell.pinned : !same(value, rest.value);
       if (same(st.state, value) && own === cell.pinned) this._staged.delete(cell.id);
       else this._staged.set(cell.id, { row, cell, value, own });
+    }
+    // Brought to the same value one by one: nobody differs any more.
+    const free = all.filter((c) => !c.pinned && !OFFLINE.includes(this._value(c)));
+    if (byValue(free, this._value).length === 1) for (const c of free) {
+      const s = this._staged.get(c.id);
+      if (s && same(this._hass.states[c.id].state, s.value)) this._staged.delete(c.id);
+      else if (s) s.own = false;
     }
     this._armed = false;
   }
@@ -475,6 +501,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
   _draw() {
     if (!this._model) return;
+    clearTimeout(this._held);
+    // Replacing a control while it is pressed would swallow the click.
+    if (this.shadowRoot.querySelector("button:active, input:active")) { this._held = setTimeout(() => this._draw(), 50); return; }
     this._waiting = false;
     this._devs.ariaLabel = this._t.which;
     this._find.placeholder = this._find.ariaLabel = this._t.search;
@@ -548,7 +577,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const t = this._t, { rows, echos, info } = this._model, words = this._find.value.toLowerCase().trim();
     if (!echos.length) return this._main.replaceChildren(h("p", { className: "none", textContent: t.none }));
     const here = rows.filter((r) => this._cells(r).length), topic = TOPICS.find((x) => x.id === this._topic);
-    const who = this._scope ? t.forSome(this._names([...this._scope].map((dev) => ({ dev })))) : this._multi ? t.pick : t.forAll;
+    const who = this._scope ? t.forSome(this._names([...this._scope].map((dev) => ({ dev })))) + (this._hass.user?.is_admin ? ` ${t.keeps}` : "") : this._multi ? t.pick : t.forAll;
     const lead = h("p", { className: "lead" }, who, " ", echos.length > 2 && h("button", { key: "multi", className: "link", textContent: this._multi ? t.done : t.multi, onclick: () => { this._multi = !this._multi; this._draw(); } }));
     if (this._scope?.size === 1) {
       const [id] = this._scope;
@@ -674,16 +703,20 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       el.value = mixed ? "" : value;
       return box(el);
     }
-    if (row.domain === "text") return box(h("input", { key, type: "text", ariaLabel, value, onchange: (e) => set(e.target.value) }));
+    if (row.domain === "text") return box(h("input", { key, type: "text", ariaLabel, value, onchange: (e) => {
+      this._note(row, cells, e.target.value);
+      // Leaving the field by a click: let that click arrive first, and do not close a select it opened.
+      setTimeout(() => { if (this.shadowRoot.activeElement?.matches("select")) { this._drawBar(); this._soon(); } else this._draw(); });
+    } }));
     const out = h("output", { textContent: mixed ? this._t.mixed : this._text(first, value) });
     return box(h("input", { key, type: "range", ariaLabel, min: a.min, max: a.max, step: a.step, value,
-      oninput: (e) => { out.textContent = this._text(first, e.target.value); }, onchange: (e) => set(e.target.value) }), out);
+      oninput: (e) => { out.textContent = this._text(first, e.target.value); }, onchange: (e) => set(e.target.value),
+      onclick: (e) => mixed && set(e.target.value) }), out); // no change event for the value it already shows
   }
 
   _drawBar() {
     const t = this._t;
-    // Confirmed by the Echo: done.
-    for (const [id, s] of this._staged) if (s.sent && same(this._hass.states[id]?.state, s.value)) { s.error = undefined; this._staged.delete(id); }
+    this._confirm();
     const list = [...this._staged.values()];
     if (!list.length) return this._drawDone();
     this._bar.hidden = false;
@@ -708,8 +741,31 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         `${t.changes(...this._count(list))}${left.length ? "," : ""} `, left.length > 0 && h("span", { className: "warn", textContent: `${t.left(this._count(left)[1])} ` }), h("span", { className: "link", textContent: detail ? "" : t.review })),
         h("button", { key: "drop", className: "btn", disabled: busy, textContent: t.discard, onclick: () => { this._staged.clear(); this._left.clear(); this._draw(); } }),
         h("button", { key: "go", className: "btn go", disabled: busy, textContent: busy ? t.applying : this._armed ? t.yes : bad ? t.retry : t.apply,
-          onclick: () => { if (danger.length && !this._armed) { this._armed = true; this._draw(); } else this._apply(list, left); } }))));
+          onclick: () => {
+            const now = [...this._staged.values()]; // may hold a text that was left by this very click
+            if (now.some(risky) && !this._armed) { this._armed = true; this._draw(); } else this._apply(now, left);
+          } }))));
   }
+
+  // The Echo reports the value: done, and only now it may become its own.
+  _confirm() {
+    for (const [id, s] of this._staged) if (s.sent && same(this._hass.states[id]?.state, s.value)) {
+      s.error = undefined;
+      this._staged.delete(id);
+      this._mark(s);
+    }
+  }
+
+  // One after the other, and together what came in the meantime.
+  _mark(s) {
+    this._marks.push(s);
+    this._pinning = this._pinning.then(async () => {
+      const list = this._marks.splice(0).filter((x) => { const now = this._now(x); return now && now.pinned !== x.own; });
+      for (const own of [true, false]) await this._pin(list.filter((x) => x.own === own).map((x) => x.cell), own);
+    });
+  }
+
+  _now({ row, cell }) { return this._model.rows.find((r) => r.key === row.key)?.cells.get(cell.dev); }
 
   _count(list) { return [new Set(list.map((s) => s.row.key)).size, new Set(list.map((s) => s.cell.dev)).size]; }
   _leftOut(left) { return byValue(left, (l) => l.why).map((g) => h("small", { className: "warn", textContent: this._t.leftOut(this._names(g.cells.map((l) => l.cell), Infinity), g.value) })); }
@@ -732,9 +788,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     this._done = null;
     this._bar.hidden = true;
     await this._pinning; // or a mark that is just being written would stay
-    for (const { row, cell, before, wasOwn } of set) {
-      const now = this._model.rows.find((r) => r.key === row.key)?.cells.get(cell.dev);
-      if (now) this._staged.set(now.id, { row, cell: now, value: before, own: wasOwn });
+    for (const s of set) {
+      const now = this._now(s);
+      if (now) this._staged.set(now.id, { row: s.row, cell: now, value: s.before, own: s.wasOwn });
     }
     const list = [...this._staged.values()];
     if (list.some(risky)) { this._armed = true; this._draw(); } else this._apply(list);
@@ -755,16 +811,13 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       const [service, data] = call(s.row.domain, s.value);
       try {
         await this._hass.callService(s.row.domain, service, data, { entity_id: s.cell.id }, false);
-      } catch (err) { s.error = err.message; }
+      } catch (err) { s.error = why(err); }
     }));
     setTimeout(() => {
       for (const s of list) if (this._staged.get(s.cell.id) === s && !same(this._hass.states[s.cell.id]?.state, s.value)) s.error ??= this._t.unconfirmed;
       this._draw();
     }, 8000);
     this._draw();
-    const good = list.filter((s) => !s.error && s.own !== s.cell.pinned);
-    this._pinning = (async () => { for (const own of [true, false]) await this._pin(good.filter((s) => s.own === own).map((s) => s.cell), own); })();
-    await this._pinning;
   }
 
   async _pin(cells, own) {
@@ -778,7 +831,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         await ws({ type: "config/entity_registry/update", entity_id: id, labels: own ? [...next, this._label] : next });
       }
     } catch (err) {
-      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: this._t.pinFailed(err.message) }, bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: this._t.pinFailed(why(err)) }, bubbles: true, composed: true }));
     }
     await this._load();
   }
