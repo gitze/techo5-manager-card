@@ -4,6 +4,7 @@
 const PINS = { en: "Echo own value", de: "Echo eigen" }; // HA label on an entity whose value is meant to differ: "All" leaves it alone
 const DOMAINS = ["switch", "select", "number", "text"];
 const OFFLINE = [undefined, "unavailable"];
+const UNSET = [...OFFLINE, "unknown"]; // nothing to compare: an online Echo may not have reported a value yet
 const MANY = 10; // from this many Echos on: small tiles, groups as buttons, opened rows show what differs first
 // Ask once too often rather than once too little: microphone, camera, network, access, updates.
 export const SENSITIVE = /microphone|mikrofon|ssh|remote|setup page|sharing|certificate|drop in|encryption|baby|takes|clips|update|calls?\b|presence|person|gesture|camera|adb|web access|tailscale|\block|pairing|proxy|voice text|wake word on home|recordings|wi-fi|5 ghz|secure conn/i;
@@ -177,7 +178,7 @@ export function byValue(cells, valueOf) {
 
 // What the reachable Echos without an own value have in common. mixed: no value has the majority.
 export function common(cells, valueOf) {
-  const seen = byValue([...cells].filter((c) => !c.pinned && !OFFLINE.includes(valueOf(c))), valueOf);
+  const seen = byValue([...cells].filter((c) => !c.pinned && !UNSET.includes(valueOf(c))), valueOf);
   const all = seen.reduce((n, s) => n + s.cells.length, 0);
   const mixed = seen.length > 1 && seen[0].cells.length * 2 <= all;
   return { value: seen[0]?.value, mixed, others: mixed ? seen : seen.slice(1) };
@@ -450,7 +451,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     if (row.single) return false;
     const { value, mixed, others } = this._common(row);
     if (!this._scope) return others.length > 0;
-    return !mixed && this._cells(row).some((c) => !c.pinned && !OFFLINE.includes(this._value(c)) && !same(this._value(c), value));
+    return !mixed && this._cells(row).some((c) => !c.pinned && !UNSET.includes(this._value(c)) && !same(this._value(c), value));
   }
 
   // Only noted here; "Apply" sends it.
@@ -480,7 +481,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       else this._staged.set(cell.id, { row, cell, value, own });
     }
     // Brought to the same value one by one: nobody differs any more.
-    const free = all.filter((c) => !c.pinned && !OFFLINE.includes(this._value(c)));
+    const free = all.filter((c) => !c.pinned && !UNSET.includes(this._value(c)));
     if (byValue(free, this._value).length === 1) for (const c of free) {
       const s = this._staged.get(c.id);
       if (s && same(this._hass.states[c.id].state, s.value)) this._staged.delete(c.id);
@@ -493,7 +494,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _matchAll(rows) {
     for (const row of rows) {
       const { value } = this._common(row);
-      this._note(row, this._cells(row).filter((c) => !c.pinned && !OFFLINE.includes(this._value(c)) && !same(this._value(c), value)), value);
+      this._note(row, this._cells(row).filter((c) => !c.pinned && !UNSET.includes(this._value(c)) && !same(this._value(c), value)), value);
     }
     this._detail = true;
     this._draw();
@@ -624,7 +625,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       const scoped = this._scope ? this._common(row, cells.map((c) => ({ ...c, pinned: false }))) : shared;
       const locked = many && (row.single || (!this._scope && cells.every((c) => c.pinned)));
       const toggle = () => {
-        const odd = cells.filter((c) => this._staged.has(c.id) || c.pinned || (!OFFLINE.includes(this._value(c)) && !same(this._value(c), shared.value))).map((c) => c.dev);
+        const odd = cells.filter((c) => this._staged.has(c.id) || c.pinned || (!UNSET.includes(this._value(c)) && !same(this._value(c), shared.value))).map((c) => c.dev);
         // Fixed when opening, so that no line vanishes while you set it.
         this._open.has(row.key) ? this._open.delete(row.key) : this._open.set(row.key, cells.length >= MANY && odd.length && !shared.mixed ? new Set(odd) : null);
         this._draw();
@@ -660,7 +661,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _tag(row, cell, shared, className = "tag") {
     const t = this._t;
     const v = this._value(cell), st = this._staged.get(cell.id), own = st ? st.own : cell.pinned;
-    if (row.single || row.cells.size < 2 || OFFLINE.includes(v)) return className === "tag" ? h("span", { className }) : null;
+    if (row.single || row.cells.size < 2 || UNSET.includes(v)) return className === "tag" ? h("span", { className }) : null;
     const alike = shared.value !== undefined && same(v, shared.value);
     if (!own && (alike || shared.mixed)) return className === "tag" ? h("span", { className, textContent: alike && !shared.mixed ? t.asAll : "" }) : null;
     const can = !row.readOnly && shared.value !== undefined && !shared.mixed;
@@ -703,7 +704,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       el.value = mixed ? "" : value;
       return box(el);
     }
-    if (row.domain === "text") return box(h("input", { key, type: "text", ariaLabel, value, onchange: (e) => {
+    if (row.domain === "text") return box(h("input", { key, type: "text", ariaLabel, value: value === "unknown" ? "" : value, onchange: (e) => {
       this._note(row, cells, e.target.value);
       // Leaving the field by a click: let that click arrive first, and do not close a select it opened.
       setTimeout(() => { if (this.shadowRoot.activeElement?.matches("select")) { this._drawBar(); this._soon(); } else this._draw(); });

@@ -42,6 +42,7 @@ test("own values and unreachable Echos do not count as differences", () => {
   const free = common(cells(), (c) => states[c.id].state);
   assert.deepEqual([free.value, free.mixed, free.others.map((o) => o.value)], ["2.0", false, ["0"]]);
   assert.deepEqual(common(cells(), (c) => (c.id === "number.c_bass" ? "unavailable" : states[c.id].state)).others, []);
+  assert.deepEqual(common(cells(), (c) => (c.id === "number.c_bass" ? "unknown" : states[c.id].state)).others, []);
 });
 
 test("no shared value without a majority", () => {
@@ -71,6 +72,7 @@ test("an Echo refuses what it does not know", () => {
   assert.ok(!accepts("number", num("0"), "7"));
   assert.ok(!accepts("number", num("0"), ""));
   assert.ok(!accepts("number", num("unavailable"), "1"));
+  assert.ok(accepts("number", num("unknown"), "1")); // online, just no value yet
   assert.ok(!accepts("select", { state: "A", attributes: { options: ["A"] } }, "B"));
   assert.ok(!accepts("switch", undefined, "on"));
 });

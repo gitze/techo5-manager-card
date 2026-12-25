@@ -198,3 +198,10 @@ demo("every control has a name; no Echo at all", "n=20", async () => {
     for (const el of R.querySelectorAll("button, input, select")) if (!(el.ariaLabel || el.textContent.trim() || el.title)) bad.push(el.outerHTML.slice(0, 120)); } return bad`), []);
   assert.equal(await run("use({ devices: {} }); await wait(50); return N._main.innerText"), "No TECHO5 devices found in Home Assistant.");
 });
+
+demo("unknown is no value: never matched to, never sent, can be set", "n=6", async () => {
+  for (const [domain, good] of [["text", "Bob"], ["switch", "on"]]) assert.deepEqual(await run(`const row = N._model.rows.find((r) => r.domain === "${domain}" && !r.single && !r.readOnly && !r.door && r.cells.size > 2), all = [...row.cells.values()];
+    all.forEach((c, i) => state(c.id, i ? "unknown" : "${good}")); await wait(100); const { value, others } = N._common(row);
+    N._matchAll([row]); const matched = staged(); N._stage(row, all, "${good}"); const again = staged().length; N._staged.clear();
+    all.forEach((c) => state(c.id, "unknown")); await wait(100); return [value, others.length, N._differs(row), matched, again === all.length - 1, [...R.querySelectorAll("input")].some((x) => x.value === "unknown")]`), [good, 0, false, [], true, false]);
+});
