@@ -6,20 +6,37 @@ With several Echos, changing the bass or the wake word threshold everywhere mean
 
 ![The card with six Echos](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/overview.png)
 
-## What it does
+## Use
 
-- Finds every TECHO5 device on its own. There is nothing to configure.
-- Shows switches, selects, numbers and text settings by topic, from sound to system and access. The search finds a setting by name.
-- Sends nothing until you press **Apply**. Before that you see each change and the old values.
-- Asks a second time when a change affects the microphone, camera, calls, access or updates.
-- Sends one call per Echo. If one does not answer, the others still get the value and the card names the one that failed.
-- Remembers values that are meant to differ. **Keep** marks them as own values, and changes for all Echos leave them alone.
-- Shows which devices have a firmware update. Installing it stays in Home Assistant's own update dialog.
-- Shows only settings an Echo has. A Show has no light ring, a Dot has no screen.
-- Uses smaller tiles and group buttons from ten Echos on.
-- Speaks English and German, following the language set in Home Assistant. Names of further settings come from the device.
+1. Choose who at the top: all Echos, all of one model, or a single one. **Select several** lets you tap any mix.
+2. Pick a topic on the left, or search for a setting by name.
+3. Change what you want. Nothing is sent yet.
+4. Press **Apply**. **review** first shows every change with the old values.
 
-![Twenty Echos, dark theme](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/many-dark.png)
+The arrow on the right of a setting opens its value on each Echo:
+
+![Volume on each Echo, and two changes waiting to be applied](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/changes.png)
+
+An orange number counts settings that differ between your Echos. **Differences** lists them all. For each you can **Match** the Echos to the common value, or **Keep** the difference as an own value.
+
+On a phone:
+
+<img src="https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/phone.png" alt="The card on a phone" width="320">
+
+From ten Echos on, the tiles get smaller and you can also choose by floor and room. Echos that are offline or have an update come first:
+
+![Twenty Echos in the dark theme](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/many-dark.png)
+
+## Good to know
+
+- The card finds every TECHO5 device on its own. There is nothing to configure.
+- It shows switches, selects, numbers and text settings. Settings that a new TECHO5 version adds appear by themselves.
+- It shows only what an Echo has. A Show has no light ring, a Dot has no screen.
+- It sends one call per Echo. If one fails, the others still get the value and the card names the one that failed.
+- An Echo that is offline is skipped. It does not get the value later.
+- Changes to the microphone, camera, calls, access or updates need a second confirmation.
+- Firmware updates are shown, but you install them in Home Assistant's own update dialog.
+- The card speaks English and German, following the language set in Home Assistant. Less common settings keep the name the device gives them.
 
 ## Install
 
@@ -62,6 +79,10 @@ Use an administrator account. The card reads the entity registry, and only admin
 ## Own values
 
 An own value is a normal Home Assistant label on the entity, named "Echo own value" (or "Echo eigen" if Home Assistant was set to German when it was created). The card creates it the first time you need it. Remove the label from an entity and the entity follows the others again.
+
+## Help
+
+Something wrong or missing? Open an [issue](https://github.com/gitze/techo5-manager-card/issues) with your Home Assistant version, TECHO5 version and Echo models. Questions about TECHO5 itself belong in the [TECHO5 project](https://github.com/HuskerMinion/techo5).
 
 ## Development
 
