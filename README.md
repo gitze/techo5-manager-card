@@ -10,7 +10,7 @@ With several Echos, changing the bass or the wake word threshold everywhere mean
 
 ## Use
 
-1. Choose who at the top: all Echos, all of one model, or a single one. **Select several** lets you tap any mix.
+1. Choose who at the top: all Echos, all of one model, a [group of your own](#own-groups), or a single one. **Select several** lets you tap any mix.
 2. Pick a topic on the left, or search for a setting by name.
 3. Change what you want. Nothing is sent yet.
 4. Press **Apply**. **review** first shows every change with the old values.
@@ -85,6 +85,16 @@ views:
 ```
 
 Use an administrator account. The card reads the entity registry, and only administrators can store own values.
+
+## Own groups
+
+Labels on your Echos become groups in the card, for example "Kids" or "Quiet at night":
+
+1. Go to **Settings > Devices & services > Devices** and select the Echos.
+2. Select **Add label** and choose or create a label. Label the Echo itself, not its sub-devices like "playback".
+3. Open the dashboard again. The label is a button above the settings.
+
+An Echo can be in several groups. A label shows up when at least two of your Echos have it, but not all of them. The card only reads these labels. Any other label you gave your Echos shows up too.
 
 ## Own values
 

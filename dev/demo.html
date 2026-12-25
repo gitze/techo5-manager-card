@@ -45,7 +45,7 @@ const MODELS = ["Echo Dot 5 (cannoli)", "Echo 2nd gen (radar)", "Echo Dot 2 (bis
 const KIND = { sw: "switch", se: "select", nu: "number", te: "text" };
 const parse = (s) => s.split(";").map((it) => { const [, k, name, v = ""] = it.match(/^(..):([^=]*)=?(.*)$/); return [KIND[k], name, v]; });
 const devices = {}, areas = {}, reg = [], states = {}, log = window.log = [];
-let labels = [];
+let labels = [{ label_id: "night", name: DE ? "Nachts leise" : "Quiet at night" }, { label_id: "kids", name: DE ? "Kinder" : "Kids" }];
 customElements.define("ha-icon", class extends HTMLElement {
   async connectedCallback() {
     this.style.cssText = "width:24px;height:24px;display:inline-block";
@@ -56,7 +56,7 @@ customElements.define("ha-icon", class extends HTMLElement {
 ROOMS.slice(0, COUNT).forEach((room, i) => {
   const model = MODELS[i % MODELS.length], id = `echo${i}`, mac = `aa:bb:cc:dd:ee:${16 + i}`, off = q.has("off") && i === 1;
   areas[id] = { name: room, floor_id: i % 3 ? "ground" : "upper" };
-  devices[id] = { id, name: `Echo ${room}`, manufacturer: "TECHO5", model, area_id: id, via_device_id: null };
+  devices[id] = { id, name: `Echo ${room}`, manufacturer: "TECHO5", model, area_id: id, via_device_id: null, labels: [i % 3 !== 1 && "night", i % 6 === 2 || i % 6 === 3 ? "kids" : null].filter(Boolean) };
   const put = (device_id, uid, domain, name, state, attributes = {}) => {
     const entity_id = `${domain}.${`${id}_${uid}`.toLowerCase().replace(/\W+/g, "_")}`;
     reg.push({ entity_id, device_id, platform: "esphome", unique_id: mac + uid, original_name: name, labels: ["other"], disabled_by: null });
@@ -97,7 +97,7 @@ const hass = () => ({
     log.push(m);
     if (m.type.endsWith("entity_registry/list")) return structuredClone(reg);
     if (m.type.endsWith("label_registry/list")) return labels;
-    if (m.type.endsWith("label_registry/create")) { labels = [{ label_id: "own", name: m.name }]; return labels[0]; }
+    if (m.type.endsWith("label_registry/create")) { labels = [...labels, { label_id: "own", name: m.name }]; return labels.at(-1); }
     const e = reg.find((r) => r.entity_id === m.entity_id);
     if (m.type.endsWith("/get")) return structuredClone(e);
     e.labels = m.labels;

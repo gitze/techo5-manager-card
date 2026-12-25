@@ -190,11 +190,12 @@ export function accepts(domain, state, value) {
   return true;
 }
 
-// Pick several Echos at once: by model, floor or room. A group of one or of all is no use.
-export function groups(echos, areas = {}, floors = {}) {
-  return [typeOf, (d) => floors[areas[d.area_id]?.floor_id]?.name, (d) => areas[d.area_id]?.name].flatMap((name) => byValue(echos, name))
+// Pick several Echos at once: by the labels of the devices (own groups), model, floor or room. A group of one or of all is no use.
+export function groups(echos, areas = {}, floors = {}, labels = []) {
+  const own = labels.map((l) => ({ own: true, value: l.name, cells: echos.filter((d) => d.labels?.includes(l.label_id)) }));
+  return [...own, ...[typeOf, (d) => floors[areas[d.area_id]?.floor_id]?.name, (d) => areas[d.area_id]?.name].flatMap((name) => byValue(echos, name))]
     .filter((g) => g.value && g.cells.length > 1 && g.cells.length < echos.length)
-    .map((g) => ({ name: g.value, ids: g.cells.map((d) => d.id) }));
+    .map((g) => ({ name: g.value, ids: g.cells.map((d) => d.id), own: !!g.own }));
 }
 
 export function call(domain, value) {
@@ -253,7 +254,7 @@ const STYLE = `
   .busy .led { stroke: #35c4f0; } .play .led { stroke: #4fc38a; }
   .gone .pic { opacity: .35; } .tile.gone small { color: var(--warn); }
   .many { display: block; overflow: visible; }
-  .many .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; }
+  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .own:empty { display: none; }
   .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
   .many .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); padding: 2px; scrollbar-width: thin; }
@@ -375,6 +376,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       ]);
       this._entries = entries;
       this._label = labels.find((l) => Object.values(PINS).includes(l.name))?.label_id;
+      this._labels = labels.filter((l) => !Object.values(PINS).includes(l.name));
       this._rebuild();
     } catch (err) {
       this._main.replaceChildren(h("p", { className: "none bad", textContent: this._t.loadFailed(err.message) }));
@@ -390,11 +392,12 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
   _frame() {
     this._devs = h("div", { className: "devs", role: "group" });
+    this._own = h("div", { className: "groups own", role: "group" });
     this._find = h("input", { className: "find", type: "search", oninput: () => this._draw() });
     this._topics = h("div", { className: "topics" });
     this._main = h("main");
     this._bar = h("div", { className: "bar", hidden: true });
-    this.attachShadow({ mode: "open" }).append(h("style", { textContent: STYLE }), h("div", { className: "page" }, this._devs,
+    this.attachShadow({ mode: "open" }).append(h("style", { textContent: STYLE }), h("div", { className: "page" }, this._devs, this._own,
       h("div", { className: "body2" }, h("nav", {}, this._find, this._topics), this._main), this._bar));
     this.shadowRoot.addEventListener("focusout", () => setTimeout(() => this._waiting && this._soon()));
   }
@@ -506,15 +509,17 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         picture(shapeOf(typeOf(d))), h("b", { textContent: room(d) || short(d) }), h("small", { textContent: `${room(d) && room(d) !== short(d) ? `${short(d)}, ` : ""}${status}` }));
     };
     const all = (...kids) => h("button", { key: "all", className: `${many ? "" : "tile"} ${this._scope ? "" : "on"}`, ariaPressed: String(!this._scope), onclick: pick(null) }, ...kids);
-    const group = (name, ids, ...kids) => h("button", { key: `t${name}`, className: isOn(ids) ? "on" : "", ariaPressed: String(isOn(ids)), onclick: pick(ids) }, ...kids);
+    const group = (name, ids, ...kids) => h("button", { key: `t${name}${ids}`, className: isOn(ids) ? "on" : "", ariaPressed: String(isOn(ids)), onclick: pick(ids) }, ...kids);
     const left = [...this._devs.children].map((el) => el.scrollLeft);
     this._devs.classList.toggle("many", many);
+    const chips = groups(echos, areas, floors, this._labels).map((g) => ({ own: g.own, el: group(g.name, g.ids, `${g.name} `, h("small", { textContent: g.ids.length })) }));
+    this._own.replaceChildren(...(many ? [] : chips.filter((g) => g.own).map((g) => g.el)));
     if (many) {
       // What needs attention first, then by room.
       const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0), label = (d) => room(d) || short(d);
       const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || label(a).localeCompare(label(b), undefined, { numeric: true }));
       this._devs.replaceChildren(h("div", { className: "groups" }, all(`${t.all} `, h("small", { textContent: online })),
-        ...groups(echos, areas, floors).map((g) => group(g.name, g.ids, `${g.name} `, h("small", { textContent: g.ids.length })))),
+        ...chips.map((g) => g.el)),
         h("div", { className: "tiles" }, ...sorted.map(tile)));
       [...this._devs.children].forEach((el, i) => { el.scrollLeft = left[i] ?? 0; });
       return;
