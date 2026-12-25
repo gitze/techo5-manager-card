@@ -52,6 +52,7 @@ You need:
 - one or more devices running [TECHO5](https://github.com/HuskerMinion/techo5#install). The card does nothing without them.
 - Home Assistant 2025.7 or later, with these devices added through the ESPHome integration
 
+<!-- ha-marketplace:exclude-start -->
 ### Marketplace (Home Assistant 2026.11 and later)
 
 [![Open this repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gitze&repository=techo5-manager-card&category=plugin)
@@ -71,6 +72,8 @@ Or by hand:
 ### Without either
 
 Copy `techo5-manager-card.js` to `/config/www/` and add `/local/techo5-manager-card.js` as a JavaScript module under **Settings > Dashboards > Resources**.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Add it to a dashboard
 
