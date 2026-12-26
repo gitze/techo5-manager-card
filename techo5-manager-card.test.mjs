@@ -12,6 +12,8 @@ const devices = {
   bp: { id: "bp", name: "Echo b playback", manufacturer: "TECHO5", via_device_id: "b" },
   c: { id: "c", name: "Echo c", manufacturer: "TECHO5", model: "Echo Show 5 (cronos)" },
   cp: { id: "cp", name: "Echo c playback", manufacturer: "TECHO5", via_device_id: "c" },
+  // Music Assistant adds a device of its own for each player and copies the manufacturer and the model.
+  m: { id: "m", name: "Echo a", manufacturer: "TECHO5", model: "Echo Dot 5 (cannoli)" },
 };
 const bass = (dev, i, id, more = {}) => ({ entity_id: id, device_id: dev, platform: "esphome", unique_id: `${mac[i]}/3/number/Bass`,
   original_name: "Bass", labels: [], disabled_by: null, ...more });
@@ -23,12 +25,13 @@ const entries = [
   { ...bass("a", 0, "text.secret"), unique_id: `${mac[0]}/0/text/Key`, original_name: "Key" },
   { ...bass("x", 0, "number.lamp"), unique_id: "lamp" },
   { ...bass("a", 0, "switch.off"), unique_id: `${mac[0]}/0/switch/Off`, disabled_by: "user" },
+  { ...bass("m", 0, "media_player.echo_a"), platform: "music_assistant", unique_id: "player" },
 ];
 const num = (state) => ({ state, attributes: { min: -6, max: 6 } });
 const states = { "number.kitchen_bass": num("2.0"), "number.renamed": num("2"), "number.c_bass": num("0"),
   "text.secret": { state: "x", attributes: { mode: "password" } } };
 
-test("one row across all Echos, renamed ones too; no foreign, sensor, password or disabled entities", () => {
+test("one row across all Echos, renamed ones too; no copy from Music Assistant, no foreign, sensor, password or disabled entities", () => {
   const { echos, rows } = build(entries, devices, states, "pin");
   assert.deepEqual(echos.map((d) => d.id), ["a", "b", "c"]);
   assert.equal(rows.length, 1);

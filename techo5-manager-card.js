@@ -136,8 +136,10 @@ export function place(group, name, lang = "en", shown = name) {
 
 // Rows by unique_id without the MAC: the same on every Echo, whatever the entity is called in HA.
 export function build(entries, devices, states, labelId, lang = "en") {
+  // Music Assistant keeps a device of its own for each player, with the manufacturer copied from the Echo.
+  const esphome = new Set(entries.filter((e) => e.platform === "esphome").map((e) => devices[e.device_id]?.via_device_id || e.device_id));
   const echos = Object.values(devices)
-    .filter((d) => d.manufacturer === "TECHO5" && !d.via_device_id)
+    .filter((d) => d.manufacturer === "TECHO5" && !d.via_device_id && esphome.has(d.id))
     .sort((a, b) => typeOf(a).localeCompare(typeOf(b)) || nameOf(a).localeCompare(nameOf(b)));
   const info = new Map(echos.map((d) => [d.id, { updates: [] }]));
   const rows = new Map();
