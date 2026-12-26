@@ -1,94 +1,32 @@
-// Drives the demo in a headless Chrome over its DevTools protocol, with real mouse clicks. No packages needed.
-// Without Chrome these tests are skipped, except in CI. Set CHROME to use another binary.
+// Drives the demo in a headless Chrome. Without Chrome these tests are skipped, except in CI.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { cdp, chrome, close, mouse, open, run, thrown, wait } from "./chrome.mjs";
 
-const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
 const opts = { skip: !chrome && !process.env.CI && "Chrome not found", timeout: 60000 };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const FILES = { "/dev/demo.html": "text/html", "/techo5-manager-card.js": "text/javascript" };
-let server, proc, ws, dir, seq = 0, thrown = [];
-const pending = new Map();
-
-const cdp = (method, params = {}) => new Promise((resolve, reject) => {
-  pending.set(++seq, (m) => (m.error ? reject(new Error(`${method}: ${m.error.message}`)) : resolve(m.result)));
-  ws.send(JSON.stringify({ id: seq, method, params }));
-});
+let server;
 
 before(async () => {
   if (opts.skip) return;
-  assert.ok(chrome, "Chrome not found");
   server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
     if (!FILES[path]) return res.writeHead(404).end();
     res.writeHead(200, { "content-type": FILES[path], "cache-control": "no-store" }).end(await readFile(new URL(`..${path}`, import.meta.url)));
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  dir = mkdtempSync(join(tmpdir(), "techo5-card-"));
-  proc = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", ...(process.env.CI ? ["--no-sandbox"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-  const port = await new Promise((resolve, reject) => {
-    let out = "";
-    proc.stderr.on("data", (d) => { out += d; const hit = out.match(/ws:\/\/127\.0\.0\.1:(\d+)/); if (hit) resolve(hit[1]); });
-    proc.on("exit", () => reject(new Error(`Chrome ended: ${out}`)));
-  });
-  let page;
-  while (!page) { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((p) => p.type === "page"); await wait(50); }
-  ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r) => { ws.onopen = r; });
-  ws.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
-    if (m.method === "Runtime.exceptionThrown") thrown.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    pending.get(m.id)?.(m);
-    pending.delete(m.id);
-  };
-  await cdp("Runtime.enable");
-  await cdp("Page.enable");
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await open();
 }, { timeout: 60000 });
 
 after(async () => {
-  ws?.close();
-  if (proc && proc.exitCode === null) { const gone = new Promise((r) => proc.once("exit", r)); proc.kill(); await gone; }
+  await close();
   server?.close();
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
-// Available in every snippet that runs in the page.
-const HELPERS = `
-  const N = document.querySelector("techo5-manager-card"), R = N.shadowRoot, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (ok) => { for (let i = 0; i < 120 && !ok(); i++) await wait(100); return ok(); };
-  const button = (text) => [...R.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text));
-  const input = (label) => [...R.querySelectorAll("input, select")].find((x) => x.ariaLabel === label);
-  const set = (label, v) => { const el = input(label); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); return wait(50); };
-  const use = (o) => { N.hass = { ...N._hass, ...o }; };
-  const state = (id, s) => use({ states: { ...N._hass.states, [id]: { ...N._hass.states[id], state: s } } });
-  const cells = (name) => [...N._model.rows.find((r) => r.name === name).cells.values()];
-  const values = (name) => cells(name).map((c) => N._hass.states[c.id].state);
-  const own = () => N._entries.filter((e) => N._label && e.labels.includes(N._label)).map((e) => e.entity_id);
-  const staged = () => [...N._staged.values()].map((s) => [s.value, s.own]);
-  const sent = () => log.filter(Array.isArray).map(([, service, data]) => data.value ?? data.option ?? service);
-  const pick = async (room) => { [...R.querySelectorAll(".tile")].find((b) => b.innerText.includes(room)).click(); await wait(50); };
-`;
-const run = async (code) => {
-  const { result, exceptionDetails: bad } = await cdp("Runtime.evaluate", { expression: `(async () => {${HELPERS}${code}})()`, awaitPromise: true, returnByValue: true });
-  if (bad) throw new Error(bad.exception?.description ?? bad.text);
-  return result.value;
-};
-const mouse = async (el, at = "[b.x + b.width / 2, b.y + b.height / 2]") => {
-  const [x, y] = await run(`const el = ${el}; el.scrollIntoView({ block: "center" }); const b = el.getBoundingClientRect(); return ${at};`);
-  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-    await cdp("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
-    await wait(60); // a hand is not faster, and a redraw in between must not swallow the click
-  }
-};
 const demo = (name, query, fn) => test(name, opts, async () => {
-  thrown = [];
+  thrown.length = 0;
   await cdp("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/dev/demo.html?${query}` });
   for (let i = 0; ; i++) {
     await wait(100);

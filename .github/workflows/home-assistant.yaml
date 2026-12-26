@@ -1,0 +1,32 @@
+# The card in a real Home Assistant with made-up Echos, every night: tells when a new version breaks it.
+# GitHub pauses this after 60 days without a commit; "Enable workflow" on the Actions page starts it again.
+name: Home Assistant
+on:
+  push:
+    paths: [techo5-manager-card.js, "dev/**", .github/workflows/home-assistant.yaml]
+  pull_request:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["2026.8", stable, beta] # the oldest the card supports (hacs.json), the current one, the next one
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: dev/fake-echos/go.mod
+          cache-dependency-path: dev/fake-echos/go.sum
+      - run: node --test dev/home-assistant.mjs
+        env:
+          HA: ${{ matrix.version }}

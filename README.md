@@ -120,6 +120,12 @@ The tests also drive the demo in a headless Chrome. Without Chrome they skip tha
 
 Then open `http://localhost:8000/dev/demo.html` for the card with a made-up Home Assistant. Add `?lang=de`, `&n=20`, `&dark` or `&off` to see other cases. The demo loads its icons from jsDelivr.
 
+`dev/home-assistant.mjs` tests the card in a real Home Assistant with three made-up Echos. GitHub runs it every night with Home Assistant 2026.8, the current version and the beta. To run it yourself you need Docker, Go and Chrome:
+
+```bash
+HA=stable node --test dev/home-assistant.mjs
+```
+
 To add a language, copy the `en` block in `TEXT`, translate it, and extend `langOf`, `PINS` and the topic titles.
 
 ## Credits
