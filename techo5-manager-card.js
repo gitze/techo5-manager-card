@@ -5,7 +5,7 @@ const PINS = { en: "Echo own value", de: "Echo eigen" }; // HA label on an entit
 const DOMAINS = ["switch", "select", "number", "text"];
 const OFFLINE = [undefined, "unavailable"];
 const UNSET = [...OFFLINE, "unknown"]; // nothing to compare: an online Echo may not have reported a value yet
-const MANY = 10; // from this many Echos on: small tiles, groups as buttons, opened rows show what differs first
+const MANY = 10; // from this many Echos on: opened rows show what differs first, in two columns
 // Ask once too often rather than once too little: microphone, camera, network, access, updates.
 export const SENSITIVE = /microphone|mikrofon|ssh|remote|setup page|sharing|certificate|drop in|encryption|baby|takes|clips|update|calls?\b|presence|person|gesture|camera|adb|web access|tailscale|\block|pairing|proxy|voice text|wake word on home|recordings|wi-fi|5 ghz|secure conn/i;
 // Switches that let someone in from the network or drop a protection: opened one Echo at a time, closed for all.
@@ -72,8 +72,8 @@ export const TEXT = {
   en: {
     listening: "listening", processing: "thinking", responding: "answering", playing: "playing", ready: "ready", offline: "offline", empty: "empty", mixed: "mixed",
     loadFailed: (e) => `Loading failed: ${e}`, none: "No TECHO5 devices found in Home Assistant.",
-    which: "Which Echos", shared: "Together", all: "All Echos", online: (n, all) => `${n} of ${all} online`, updates: (n) => `${n} ${n === 1 ? "update" : "updates"} available`,
-    group: (type, n) => `${type}, ${n === 2 ? "both" : `all ${n}`}`, names: (list, n) => `${list} and ${n} more`,
+    which: "Which Echos", all: "All Echos", online: (n, all) => `${n} of ${all} online`, updates: (n) => `${n} ${n === 1 ? "update" : "updates"} available`,
+    names: (list, n) => `${list} and ${n} more`,
     search: "Search settings", searchFor: (q) => `Search: ${q}`, noHits: "No setting with this name.",
     diff: "Differences", diffs: (n) => `${n} with differences`, noDiff: "All the same. Own values do not count as differences.",
     forAll: "Applies to all Echos without their own value.", pick: "Tap the Echos above that you want to set together.", multi: "Select several", done: "Done",
@@ -92,8 +92,8 @@ export const TEXT = {
   de: {
     listening: "hört zu", processing: "denkt nach", responding: "antwortet", playing: "spielt", ready: "bereit", offline: "offline", empty: "leer", mixed: "gemischt",
     loadFailed: (e) => `Laden fehlgeschlagen: ${e}`, none: "Keine TECHO5-Geräte in Home Assistant gefunden.",
-    which: "Für welche Echos", shared: "Gemeinsam", all: "Alle Echos", online: (n, all) => `${n} von ${all} online`, updates: (n) => `${n} ${n === 1 ? "Update" : "Updates"} verfügbar`,
-    group: (type, n) => `${type}, ${n === 2 ? "beide" : `alle ${n}`}`, names: (list, n) => `${list} und ${n} weitere`,
+    which: "Für welche Echos", all: "Alle Echos", online: (n, all) => `${n} von ${all} online`, updates: (n) => `${n} ${n === 1 ? "Update" : "Updates"} verfügbar`,
+    names: (list, n) => `${list} und ${n} weitere`,
     search: "Einstellung suchen", searchFor: (q) => `Suche: ${q}`, noHits: "Keine Einstellung mit diesem Namen.",
     diff: "Abweichungen", diffs: (n) => `${n} mit Abweichung`, noDiff: "Alles gleich. Eigene Werte zählen nicht als Abweichung.",
     forAll: "Gilt für alle Echos ohne eigenen Wert.", pick: "Tippe oben die Echos an, die du gemeinsam einstellen willst.", multi: "Mehrere wählen", done: "Fertig",
@@ -226,7 +226,6 @@ const DRAW = {
   show: '<path class="body" d="M14 48h36l4 8H10z"/><rect class="cloth" x="5" y="14" width="54" height="36" rx="5"/><rect class="led screen" x="9" y="18" width="46" height="28" rx="2"/><path class="mark" d="M24 28v8M24 28h-3M32 30v.1M32 35v.1M38 28h5l-3 8"/>',
   spot: '<circle class="cloth" cx="32" cy="32" r="25"/><circle class="led screen" cx="32" cy="31" r="17"/><path class="mark" d="M25 27v8M25 27h-3M32 29v.1M32 34v.1M37 27h5l-3 8"/>',
 };
-DRAW.all = `<g transform="translate(-1 14) scale(.62)">${DRAW.tower}</g><g transform="translate(19 23) scale(.55)">${DRAW.ball}</g><g transform="translate(35 27) scale(.44)">${DRAW.puck}</g>`;
 const SHAPES = [["show", /^Show/], ["spot", /^Spot/], ["puck", /^(Dot [23]|Input)/], ["ball", /^(Dot|Pop|Echo 4)/], ["tower", /./]];
 const shapeOf = (type) => SHAPES.find(([, re]) => re.test(type))[0];
 const picture = (shape) => h("span", { className: "pic", ariaHidden: "true", innerHTML: `<svg viewBox="0 0 64 64">${DRAW[shape]}</svg>` });
@@ -241,31 +240,23 @@ const STYLE = `
   button { cursor: pointer; background: none; border: 0; padding: 0; }
   :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-  .devs { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: thin; }
-  .type { flex: var(--n, 1) 0 auto; }
-  .type > button, .type > span { display: block; font-size: 12px; color: var(--soft); padding: 4px 2px 6px; }
-  .type > button { color: var(--acc); } .type > button:hover, .type > button.on { text-decoration: underline; }
-  .tiles { display: flex; gap: 8px; }
-  .tile { flex: 1 0 104px; width: 104px; padding: 10px 4px 12px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: center; position: relative; }
+  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; }
+  .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
+  .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; padding: 2px 2px 14px; scrollbar-width: thin; }
+  .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
   .tile:hover { border-color: var(--acc); }
   .tile.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); }
-  .tile b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tile small { display: block; font-size: 12px; color: var(--soft); white-space: nowrap; }
-  .tile .up { position: absolute; top: 8px; right: 8px; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--acc); color: var(--text-primary-color, #fff); }
-  .pic svg { width: 58px; height: 58px; display: block; margin: 0 auto 4px; }
+  .tile b, .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile b { font-weight: 500; } .tile .up ~ b { padding-right: 18px; }
+  .tile small { font-size: 12px; color: var(--soft); }
+  .tile .up { position: absolute; top: 6px; right: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--acc); color: var(--text-primary-color, #fff); }
+  .pic { grid-row: span 2; } .pic svg { width: 36px; height: 36px; display: block; }
   .body { fill: #2a2d31; stroke: #7d848c66; } .cloth { fill: #50565e; stroke: #7d848c66; }
   .mark { fill: none; stroke: #aeb4bb; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .led { fill: none; stroke: #7f8790; stroke-width: 2.4; stroke-linecap: round; }
   .screen { fill: #15181b; }
   .busy .led { stroke: #35c4f0; } .play .led { stroke: #4fc38a; }
   .gone .pic { opacity: .35; } .tile.gone small { color: var(--warn); }
-  .many { display: block; overflow: visible; }
-  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .own:empty { display: none; }
-  .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
-  .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
-  .many .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); padding: 2px; scrollbar-width: thin; }
-  .many .tile { width: auto; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 9px; align-items: center; text-align: left; padding: 7px 10px; }
-  .many .pic { grid-row: span 2; } .many .pic svg { width: 32px; height: 32px; margin: 0; } .many small { overflow: hidden; text-overflow: ellipsis; } .many .up { top: 6px; right: 6px; }
 
   .body2 { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 24px; align-items: start; }
   nav { position: sticky; top: calc(var(--header-height, 56px) + 12px); }
@@ -327,7 +318,7 @@ const STYLE = `
     .page { padding: 10px 10px 0; } .bar { margin: 16px -10px 0; padding: 0 10px 10px; }
     .body2 { grid-template-columns: minmax(0, 1fr); gap: 10px; } 
     nav { position: static; min-width: 0; } nav hr { display: none; }
-    .many .groups { flex-wrap: nowrap; overflow-x: auto; } .many .tiles { grid-template: repeat(3, auto) / none; grid-auto-columns: 150px; grid-auto-flow: column; overflow-x: auto; }
+    .groups { flex-wrap: nowrap; overflow-x: auto; } .tiles { grid-template: repeat(3, auto) / none; grid-auto-columns: 165px; grid-auto-flow: column; overflow-x: auto; }
     .topics { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scrollbar-width: none; }
     nav button { width: auto; flex: none; border: 1px solid var(--line); border-radius: 18px; padding: 6px 12px; gap: 7px; background: var(--bg); }
     .set { padding: 12px 14px; } .line { grid-template-columns: minmax(0, 1fr) 28px; gap: 6px 10px; } .line .ctl { grid-column: 1 / -1; grid-row: 2; }
@@ -419,12 +410,11 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
   _frame() {
     this._devs = h("div", { className: "devs", role: "group" });
-    this._own = h("div", { className: "groups own", role: "group" });
     this._find = h("input", { className: "find", type: "search", oninput: () => this._draw() });
     this._topics = h("div", { className: "topics" });
     this._main = h("main");
     this._bar = h("div", { className: "bar", hidden: true });
-    this.attachShadow({ mode: "open" }).append(h("style", { textContent: STYLE }), h("div", { className: "page" }, this._devs, this._own,
+    this.attachShadow({ mode: "open" }).append(h("style", { textContent: STYLE }), h("div", { className: "page" }, this._devs,
       h("div", { className: "body2" }, h("nav", {}, this._find, this._topics), this._main), this._bar));
     this.shadowRoot.addEventListener("focusout", () => setTimeout(() => this._waiting && this._soon()));
   }
@@ -525,7 +515,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _drawDevices() {
-    const t = this._t, { echos, info } = this._model, { states, areas, floors } = this._hass, many = echos.length >= MANY;
+    const t = this._t, { echos, info } = this._model, { states, areas, floors } = this._hass;
     const pick = (ids) => (e) => {
       if (ids && (this._multi || e.shiftKey || e.metaKey || e.ctrlKey)) {
         const next = new Set(this._scope), drop = ids.every((id) => next.has(id));
@@ -542,33 +532,20 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       const i = info.get(d.id), sat = states[i.satellite]?.state, busy = ["listening", "processing", "responding"].includes(sat), playing = states[i.player]?.state === "playing", ups = updates(d);
       const status = gone(d) ? t.offline : busy ? t[sat] : playing ? t.playing : t.ready;
       return h("button", { key: d.id, className: `tile ${this._scope?.has(d.id) ? "on" : ""} ${gone(d) ? "gone" : busy ? "busy" : playing ? "play" : ""}`,
-        ariaPressed: String(!!this._scope?.has(d.id)), onclick: pick([d.id]) },
+        ariaPressed: String(!!this._scope?.has(d.id)), title: nameOf(d), onclick: pick([d.id]) },
         ups > 0 && h("span", { className: "up", textContent: ups, title: t.updates(ups) }),
-        picture(shapeOf(typeOf(d))), h("b", { textContent: room(d) || short(d) }), h("small", { textContent: `${room(d) && room(d) !== short(d) ? `${short(d)}, ` : ""}${status}` }));
+        picture(shapeOf(typeOf(d))), h("b", { textContent: room(d) || short(d) }), h("small", { textContent: `${status}${room(d) && room(d) !== short(d) ? ` · ${short(d)}` : ""}` }));
     };
-    const all = (...kids) => h("button", { key: "all", className: `${many ? "" : "tile"} ${this._scope ? "" : "on"}`, ariaPressed: String(!this._scope), onclick: pick(null) }, ...kids);
-    const group = (name, ids, ...kids) => h("button", { key: `t${name}${ids}`, className: isOn(ids) ? "on" : "", ariaPressed: String(isOn(ids)), onclick: pick(ids) }, ...kids);
+    const chip = (key, on, onclick, ...kids) => h("button", { key, className: on ? "on" : "", ariaPressed: String(on), onclick }, ...kids);
     const left = [...this._devs.children].map((el) => el.scrollLeft);
-    this._devs.classList.toggle("many", many);
-    const chips = groups(echos, areas, floors, this._labels).map((g) => ({ own: g.own, el: group(g.name, g.ids, `${g.name} `, h("small", { textContent: g.ids.length })) }));
-    this._own.replaceChildren(...(many ? [] : chips.filter((g) => g.own).map((g) => g.el)));
-    if (many) {
-      // What needs attention first, then by room.
-      const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0), label = (d) => room(d) || short(d);
-      const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || label(a).localeCompare(label(b), undefined, { numeric: true }));
-      this._devs.replaceChildren(h("div", { className: "groups" }, all(`${t.all} `, h("small", { textContent: online })),
-        ...chips.map((g) => g.el)),
-        h("div", { className: "tiles" }, ...sorted.map(tile)));
-      [...this._devs.children].forEach((el, i) => { el.scrollLeft = left[i] ?? 0; });
-      return;
-    }
-    this._devs.replaceChildren(h("div", { className: "type" }, h("span", { textContent: t.shared }), h("div", { className: "tiles" },
-      all(picture("all"), h("b", { textContent: t.all }), h("small", { textContent: online })))),
-      ...[...new Set(echos.map(typeOf))].map((type) => {
-        const devs = echos.filter((d) => typeOf(d) === type);
-        return h("div", { className: "type", style: `--n: ${devs.length}` }, devs.length > 1 ? group(type, devs.map((d) => d.id), t.group(type, devs.length))
-          : h("span", { textContent: type }), h("div", { className: "tiles" }, ...devs.map(tile)));
-      }));
+    // What needs attention first, then by room.
+    const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0), label = (d) => room(d) || short(d);
+    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || label(a).localeCompare(label(b), undefined, { numeric: true }));
+    this._devs.replaceChildren(
+      h("div", { className: "groups" }, chip("all", !this._scope, pick(null), `${t.all} `, h("small", { textContent: online })),
+        ...groups(echos, areas, floors, this._labels).map((g) => chip(`t${g.name}${g.ids}`, isOn(g.ids), pick(g.ids), `${g.name} `, h("small", { textContent: g.ids.length })))),
+      h("div", { className: "tiles" }, ...sorted.map(tile)));
+    [...this._devs.children].forEach((el, i) => { el.scrollLeft = left[i] ?? 0; });
   }
 
   _drawTopics() {
