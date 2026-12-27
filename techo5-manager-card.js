@@ -226,6 +226,7 @@ const DRAW = {
   show: '<path class="body" d="M14 48h36l4 8H10z"/><rect class="cloth" x="5" y="14" width="54" height="36" rx="5"/><rect class="led screen" x="9" y="18" width="46" height="28" rx="2"/><path class="mark" d="M24 28v8M24 28h-3M32 30v.1M32 35v.1M38 28h5l-3 8"/>',
   spot: '<circle class="cloth" cx="32" cy="32" r="25"/><circle class="led screen" cx="32" cy="31" r="17"/><path class="mark" d="M25 27v8M25 27h-3M32 29v.1M32 34v.1M37 27h5l-3 8"/>',
 };
+DRAW.all = `<g transform="translate(-1 14) scale(.62)">${DRAW.tower}</g><g transform="translate(19 23) scale(.55)">${DRAW.ball}</g><g transform="translate(35 27) scale(.44)">${DRAW.puck}</g>`;
 const SHAPES = [["show", /^Show/], ["spot", /^Spot/], ["puck", /^(Dot [23]|Input)/], ["ball", /^(Dot|Pop|Echo 4)/], ["tower", /./]];
 const shapeOf = (type) => SHAPES.find(([, re]) => re.test(type))[0];
 const picture = (shape) => h("span", { className: "pic", ariaHidden: "true", innerHTML: `<svg viewBox="0 0 64 64">${DRAW[shape]}</svg>` });
@@ -240,7 +241,7 @@ const STYLE = `
   button { cursor: pointer; background: none; border: 0; padding: 0; }
   :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; }
+  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .groups:empty { display: none; }
   .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; padding: 2px 2px 14px; scrollbar-width: thin; }
@@ -435,8 +436,11 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _dev(id) { return this._model.echos.find((d) => d.id === id); }
+  _room(d) { return this._hass.areas?.[d.area_id]?.name; }
+  // One name for an Echo everywhere: its room, or its own name when it shares the room or has none.
+  _who(d) { return d.area_id && this._model.echos.filter((e) => e.area_id === d.area_id).length === 1 && this._room(d) || short(d); }
   _names(cells, max = 6) {
-    const all = cells.map((c) => this._dev(c.dev)).filter(Boolean).map(short);
+    const all = cells.map((c) => this._dev(c.dev)).filter(Boolean).map((d) => this._who(d));
     return all.length > max + 1 ? this._t.names(all.slice(0, max).join(", "), all.length - max) : all.join(", ");
   }
   _cells(row) { return [...row.cells.values()].filter((c) => !this._scope || this._scope.has(c.dev)); }
@@ -525,7 +529,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       this._draw();
     };
     const isOn = (ids) => !!this._scope && ids.every((id) => this._scope.has(id)) && (this._multi || ids.length === this._scope.size);
-    const room = (d) => areas?.[d.area_id]?.name, updates = (d) => info.get(d.id).updates.filter((u) => states[u]?.state === "on").length;
+    const updates = (d) => info.get(d.id).updates.filter((u) => states[u]?.state === "on").length;
     const gone = (d) => OFFLINE.includes(states[info.get(d.id).satellite]?.state);
     const online = t.online(echos.filter((d) => !gone(d)).length, echos.length);
     const tile = (d) => {
@@ -534,17 +538,17 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       return h("button", { key: d.id, className: `tile ${this._scope?.has(d.id) ? "on" : ""} ${gone(d) ? "gone" : busy ? "busy" : playing ? "play" : ""}`,
         ariaPressed: String(!!this._scope?.has(d.id)), title: nameOf(d), onclick: pick([d.id]) },
         ups > 0 && h("span", { className: "up", textContent: ups, title: t.updates(ups) }),
-        picture(shapeOf(typeOf(d))), h("b", { textContent: room(d) || short(d) }), h("small", { textContent: `${status}${room(d) && room(d) !== short(d) ? ` · ${short(d)}` : ""}` }));
+        picture(shapeOf(typeOf(d))), h("b", { textContent: this._who(d) }), h("small", { textContent: `${status} · ${typeOf(d)}` }));
     };
-    const chip = (key, on, onclick, ...kids) => h("button", { key, className: on ? "on" : "", ariaPressed: String(on), onclick }, ...kids);
     const left = [...this._devs.children].map((el) => el.scrollLeft);
     // What needs attention first, then by room.
-    const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0), label = (d) => room(d) || short(d);
-    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || label(a).localeCompare(label(b), undefined, { numeric: true }));
+    const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0);
+    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || this._who(a).localeCompare(this._who(b), undefined, { numeric: true }));
     this._devs.replaceChildren(
-      h("div", { className: "groups" }, chip("all", !this._scope, pick(null), `${t.all} `, h("small", { textContent: online })),
-        ...groups(echos, areas, floors, this._labels).map((g) => chip(`t${g.name}${g.ids}`, isOn(g.ids), pick(g.ids), `${g.name} `, h("small", { textContent: g.ids.length })))),
-      h("div", { className: "tiles" }, ...sorted.map(tile)));
+      h("div", { className: "groups" }, ...groups(echos, areas, floors, this._labels).map((g) => h("button", { key: `t${g.name}${g.ids}`, className: isOn(g.ids) ? "on" : "", ariaPressed: String(isOn(g.ids)), onclick: pick(g.ids) },
+        `${g.name} `, h("small", { textContent: g.ids.length })))),
+      h("div", { className: "tiles" }, h("button", { key: "all", className: `tile ${this._scope ? "" : "on"}`, ariaPressed: String(!this._scope), onclick: pick(null) },
+        picture("all"), h("b", { textContent: t.all }), h("small", { textContent: online })), ...sorted.map(tile)));
     [...this._devs.children].forEach((el, i) => { el.scrollLeft = left[i] ?? 0; });
   }
 
@@ -659,9 +663,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _each(row, cells, shared) {
-    const first = this._open.get(row.key), name = (c) => short(this._dev(c.dev));
+    const first = this._open.get(row.key), name = (c) => this._who(this._dev(c.dev));
     const shown = (first ? cells.filter((c) => first.has(c.dev)) : [...cells]).sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
-    const room = (c) => this._hass.areas?.[this._dev(c.dev).area_id]?.name;
+    const room = (c) => this._room(this._dev(c.dev));
     return h("div", { className: `each ${shown.length >= MANY ? "two" : ""}`, style: `--rows: ${Math.ceil(shown.length / 2)}` }, ...shown.map((c) => h("div", {}, h("span", { className: "name" }, name(c), room(c) && room(c) !== name(c) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
       this._control(row, [c], this._value(c), false, `${row.title}, ${name(c)}`), h("span", { className: "pad" }))),
       shown.length < cells.length && h("button", { key: `m${row.key}`, className: "rest", textContent: this._t.moreEchos(cells.length - shown.length), onclick: () => { this._open.set(row.key, null); this._draw(); } }));

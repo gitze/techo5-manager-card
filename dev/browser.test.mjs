@@ -123,7 +123,7 @@ demo("one Echo fails: the others are set, and undo brings them back", "n=6", asy
 });
 
 demo("leaving the view keeps what is not applied yet", "n=6", async () => {
-  assert.deepEqual(await run(`await set("Bass", 3); const p = N.parentNode; N.remove(); await wait(50); p.append(N); await wait(200); return [N._staged.size, R.querySelectorAll(".tile").length]`), [6, 6]);
+  assert.deepEqual(await run(`await set("Bass", 3); const p = N.parentNode; N.remove(); await wait(50); p.append(N); await wait(200); return [N._staged.size, R.querySelectorAll(".tile").length]`), [6, 7]);
 });
 
 demo("names are text, never HTML", "n=6", async () => {
@@ -155,8 +155,12 @@ demo("many different values: the span when closed, by name in two columns when o
   finally { await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); }
 });
 
-demo("a long name is cut at the end of its tile, the state stays readable", "n=6", async () => {
-  assert.deepEqual(await run(`const d = N._hass.devices; N.hass = { ...N._hass, devices: { ...d, echo1: { ...d.echo1, name: "Dot" + "x".repeat(40) } } }; await wait(50);
-    const tile = [...R.querySelectorAll(".tile")].find((b) => b.title.startsWith("Dotx")), t = tile.getBoundingClientRect(), s = tile.querySelector("small");
-    return [s.textContent.slice(0, 13), getComputedStyle(s).textOverflow, s.getBoundingClientRect().right < t.right, tile.scrollWidth <= tile.clientWidth, t.height]`), ["playing · Dot", "ellipsis", true, true, 56]);
+demo("one name for an Echo everywhere; a long one is cut inside its tile", "n=6", async () => {
+  const names = `[...R.querySelectorAll(".tile b")].map((b) => b.textContent).filter((n) => /^(Living|Kitchen|Dot)/.test(n))`;
+  assert.deepEqual(await run(`return ${names}`), ["Kitchen", "Living room"]);
+  // Two Echos in one room go by their own names, in the tiles and in the rows.
+  assert.deepEqual(await run(`const d = N._hass.devices; N.hass = { ...N._hass, devices: { ...d, echo0: { ...d.echo0, name: "Dot 1" }, echo1: { ...d.echo1, name: "Dot" + "x".repeat(40), area_id: "echo0" } } }; await wait(50);
+    const tile = [...R.querySelectorAll(".tile")].find((b) => b.title.startsWith("Dotx")), t = tile.getBoundingClientRect();
+    return [${names}.map((n) => n.slice(0, 5)), N._who(N._dev("echo0")), tile.querySelector("small").textContent, tile.scrollWidth <= tile.clientWidth, t.height, /Dotx/.test(R.querySelector(".set").parentNode.innerText)]`),
+    [["Dot 1", "Dotxx"], "Dot 1", "playing · Echo 2nd gen", true, 56, true]);
 });
