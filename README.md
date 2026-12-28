@@ -10,7 +10,7 @@ With several Echos, changing the bass or the wake word threshold everywhere mean
 
 ## Use
 
-1. Choose who at the top: all Echos, a single one, or one of the buttons above the tiles for a model, floor, room or [group of your own](#own-groups). **Select several** lets you tap any mix.
+1. Choose who at the top. The buttons stand for all Echos, a model, a floor, a room or a [group of your own](#own-groups), the tiles below for a single Echo. A model, floor, room or group gets a button once it has two Echos. **Select several** lets you tap any mix.
 2. Pick a topic on the left, or search for a setting by name.
 3. Change what you want. Nothing is sent yet.
 4. Press **Apply**. **review** first shows every change with the old values.
