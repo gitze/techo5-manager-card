@@ -123,7 +123,7 @@ demo("one Echo fails: the others are set, and undo brings them back", "n=6", asy
 });
 
 demo("leaving the view keeps what is not applied yet", "n=6", async () => {
-  assert.deepEqual(await run(`await set("Bass", 3); const p = N.parentNode; N.remove(); await wait(50); p.append(N); await wait(200); return [N._staged.size, R.querySelectorAll(".tile").length]`), [6, 7]);
+  assert.deepEqual(await run(`await set("Bass", 3); const p = N.parentNode; N.remove(); await wait(50); p.append(N); await wait(200); return [N._staged.size, R.querySelectorAll(".tile").length]`), [6, 6]);
 });
 
 demo("names are text, never HTML", "n=6", async () => {
@@ -158,7 +158,10 @@ demo("many different values: the span when closed, by name in two columns when o
 demo("tiles: the name, below it the room or else the model, the state as a sign; a long name takes two lines", "n=6&off", async () => {
   const states = await run(`return [...R.querySelectorAll(".tile .state")].map((s) => s.ariaLabel)`);
   assert.deepEqual([states[0], [...new Set(states)].sort()], ["offline", ["listening", "offline", "ready"]]);
-  assert.equal(await run(`const all = R.querySelector(".tile"), left = (q) => all.querySelector(q).getBoundingClientRect().left; return left("small") - left("b")`), 0);
+  assert.equal(await run(`const first = R.querySelector(".tile"), left = (q) => first.querySelector(q).getBoundingClientRect().left; return left("small") - left("b")`), 0);
+  // All Echos is the first button above the tiles; every button has a picture or an icon.
+  assert.deepEqual(await run(`const all = () => R.querySelector(".groups button"), is = () => all().ariaPressed, before = is(); R.querySelector(".tile").click(); const one = is(); all().click();
+    return [all().textContent, before, one, is(), [...R.querySelectorAll(".groups button")].every((b) => b.querySelector("svg, ha-icon"))]`), ["All Echos5 of 6 online", "true", "false", "true", true]);
   // Echos 0 and 1 share a room, 0 is named like it; 2 has its room in its name, 3 is named like its room, 4 has none.
   await run(`const d = { ...N._hass.devices }, areas = { ...N._hass.areas }, put = (i, name, area_id = "echo" + i) => { d["echo" + i] = { ...d["echo" + i], name, area_id, model: "Echo Dot 5" }; };
     ["Kitchen", "", "Bedroom", "Garage"].forEach((name, i) => { if (name) areas["echo" + i] = { ...areas["echo" + i], name }; });
@@ -174,10 +177,10 @@ demo("the width decides how many tiles are in a row, all equally wide, never mor
   const rows = async (width) => run(`document.body.style.width = "${width}px"; await wait(100); const tiles = R.querySelector(".tiles"), rows = {};
     for (const t of tiles.children) (rows[Math.round(t.getBoundingClientRect().top)] ??= []).push(Math.round(t.getBoundingClientRect().width));
     return [Object.values(rows).map((r) => r.length), new Set(Object.values(rows).flat()).size, tiles.scrollWidth <= tiles.clientWidth]`);
-  assert.deepEqual(await rows(1240), [[6, 2], 1, true]);
-  assert.deepEqual(await rows(900), [[4, 4], 1, true]);
-  assert.deepEqual(await rows(630), [[4, 4], 1, false]);
-  assert.deepEqual(await rows(1240), [[6, 2], 1, true]);
+  assert.deepEqual(await rows(1240), [[6, 1], 1, true]);
+  assert.deepEqual(await rows(900), [[4, 3], 1, true]);
+  assert.deepEqual(await rows(630), [[4, 3], 1, false]);
+  assert.deepEqual(await rows(1240), [[6, 1], 1, true]);
 });
 
 demo("tiles to swipe show a cut-off one at the edge and stay where you left them", "n=7", async () => {
@@ -187,6 +190,6 @@ demo("tiles to swipe show a cut-off one at the edge and stay where you left them
   assert.deepEqual(await run(`const tiles = () => R.querySelector(".tiles"); tiles().scrollLeft = 9999; await wait(200); const far = tiles().scrollLeft; [...R.querySelectorAll(".tile")].at(-1).click(); N._draw(); await wait(200);
     return [far > 0, Math.abs(tiles().scrollLeft - far) < 2, [...R.querySelectorAll(".tile")].at(-1).classList.contains("on")]`), [true, true, true]);
   // Few enough to fit: they fill the width and there is nothing to swipe.
-  assert.deepEqual(await run(`const d = { ...N._hass.devices }; for (const i of [3, 4, 5, 6]) delete d["echo" + i]; N._scope = null; N.hass = { ...N._hass, devices: d }; await wait(100); const tiles = R.querySelector(".tiles"), t = tiles.children;
+  assert.deepEqual(await run(`const d = { ...N._hass.devices }; for (const i of [4, 5, 6]) delete d["echo" + i]; N._scope = null; N.hass = { ...N._hass, devices: d }; await wait(100); const tiles = R.querySelector(".tiles"), t = tiles.children;
     return [t.length, tiles.scrollWidth <= tiles.clientWidth, Math.round(tiles.getBoundingClientRect().right - t[2].getBoundingClientRect().right) <= 3]`), [4, true, true]);
 });

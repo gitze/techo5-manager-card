@@ -91,13 +91,13 @@ test("service calls and model", () => {
 test("groups: label, model, floor, room; none of one or of all Echos", () => {
   const echo = (id, model, area_id) => ({ id, model, area_id });
   const list = [echo("a", "Echo Dot 2 (biscuit)", "k"), echo("b", "Echo Dot 2 (biscuit)", "k"), echo("c", "Echo Dot 5 (cannoli)", "w"), echo("d", "Echo 2nd gen (radar)")];
-  const areas = { k: { name: "Kitchen", floor_id: "eg" }, w: { name: "Living", floor_id: "eg" } };
-  assert.deepEqual(groups(list, areas, { eg: { name: "Ground floor" } }).map((g) => [g.name, g.ids.join("")]), [["Dot 2", "ab"], ["Ground floor", "abc"], ["Kitchen", "ab"]]);
+  const areas = { k: { name: "Kitchen", floor_id: "eg", icon: "mdi:stove" }, w: { name: "Living", floor_id: "eg" } };
+  assert.deepEqual(groups(list, areas, { eg: { name: "Ground floor" } }).map((g) => [g.name, g.ids.join(""), g.icon]), [["Dot 2", "ab", undefined], ["Ground floor", "abc", "mdi:layers"], ["Kitchen", "ab", "mdi:stove"]]);
   assert.deepEqual(groups(list.slice(0, 2), areas), []);
   // Labels on the devices are own groups and come first; an Echo can be in several.
   const labelled = list.map((d, i) => ({ ...d, labels: [["kids", "all"], ["all"], ["kids", "all", "one"], ["all"]][i] }));
   const labels = [["kids", "Kids"], ["all", "Echos"], ["one", "Alone"], ["none", "Unused"]].map(([label_id, name]) => ({ label_id, name }));
-  assert.deepEqual(groups(labelled, {}, {}, labels), [{ name: "Kids", ids: ["a", "c"], own: true }, { name: "Dot 2", ids: ["a", "b"], own: false }]);
+  assert.deepEqual(groups(labelled, {}, {}, labels), [{ name: "Kids", ids: ["a", "c"], own: true, icon: "mdi:label-outline" }, { name: "Dot 2", ids: ["a", "b"], own: false, icon: undefined }]);
 });
 
 test("same values together, the most common first", () => {

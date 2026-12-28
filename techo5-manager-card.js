@@ -197,10 +197,11 @@ export function accepts(domain, state, value) {
 
 // Pick several Echos at once: by the labels of the devices (own groups), model, floor or room. A group of one or of all is no use.
 export function groups(echos, areas = {}, floors = {}, labels = []) {
-  const own = labels.map((l) => ({ own: true, value: l.name, cells: echos.filter((d) => d.labels?.includes(l.label_id)) }));
-  return [...own, ...[typeOf, (d) => floors[areas[d.area_id]?.floor_id]?.name, (d) => areas[d.area_id]?.name].flatMap((name) => byValue(echos, name))]
+  const own = labels.map((l) => ({ own: true, icon: l.icon || "mdi:label-outline", value: l.name, cells: echos.filter((d) => d.labels?.includes(l.label_id)) }));
+  const places = (of, icon) => byValue(echos, (d) => of(d)?.name).map((g) => ({ ...g, icon: of(g.cells[0])?.icon || icon }));
+  return [...own, ...byValue(echos, typeOf), ...places((d) => floors[areas[d.area_id]?.floor_id], "mdi:layers"), ...places((d) => areas[d.area_id], "mdi:texture-box")]
     .filter((g) => g.value && g.cells.length > 1 && g.cells.length < echos.length)
-    .map((g) => ({ name: g.value, ids: g.cells.map((d) => d.id), own: !!g.own }));
+    .map((g) => ({ name: g.value, ids: g.cells.map((d) => d.id), own: !!g.own, icon: g.icon }));
 }
 
 export function call(domain, value) {
@@ -240,24 +241,25 @@ const STYLE = `
   button { cursor: pointer; background: none; border: 0; padding: 0; }
   :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .groups:empty { display: none; }
-  .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
+  .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; }
+  .groups button { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 13px 6px 10px; --mdc-icon-size: 18px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 2px 2px 14px; }
   .tiles.swipe { grid-template: repeat(2, auto) / none; grid-auto-flow: column; grid-auto-columns: minmax(var(--col), 1fr); overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity; scroll-padding: 2px; }
   .swipe .tile { scroll-snap-align: start; }
   .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
+  .tile:only-child { max-width: 400px; }
   .tile:hover { border-color: var(--acc); }
   .tile.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); }
   .tile b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; line-height: 1.25; font-weight: 500; }
   .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile .up ~ b { padding-right: 18px; }
   .tile small { font-size: 12px; color: var(--soft); }
   .tile .up { position: absolute; top: 6px; right: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--acc); color: var(--text-primary-color, #fff); }
-  .face, .tile > .pic { grid-row: span 2; } .face { position: relative; }
+  .face { grid-row: span 2; position: relative; }
   .state { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--bg); display: grid; place-items: center; color: #fff; background: var(--success-color, #43a047); --mdc-icon-size: 12px; }
   .state.ready { width: 12px; height: 12px; right: -1px; bottom: -1px; } .gone .state { background: var(--warn); } .busy .state { background: var(--info-color, #039be5); }
   .tile.on .state { border-color: color-mix(in srgb, var(--acc) 13%, var(--bg)); }
-  .pic svg { width: 36px; height: 36px; display: block; }
+  .pic svg { width: 36px; height: 36px; display: block; } .groups svg { width: 20px; height: 20px; }
   .body { fill: #2a2d31; stroke: #7d848c66; } .cloth { fill: #50565e; stroke: #7d848c66; }
   .mark { fill: none; stroke: #aeb4bb; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .led { fill: none; stroke: #7f8790; stroke-width: 2.4; stroke-linecap: round; }
@@ -566,10 +568,11 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0);
     const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }));
     this._devs.replaceChildren(
-      h("div", { className: "groups" }, ...groups(echos, areas, floors, this._labels).map((g) => h("button", { key: `t${g.name}${g.ids}`, className: isOn(g.ids) ? "on" : "", ariaPressed: String(isOn(g.ids)), onclick: pick(g.ids) },
-        `${g.name} `, h("small", { textContent: g.ids.length })))),
-      h("div", { className: "tiles" }, h("button", { key: "all", className: `tile ${this._scope ? "" : "on"}`, ariaPressed: String(!this._scope), onclick: pick(null) },
-        picture("all"), h("b", { textContent: t.all }), h("small", { textContent: online })), ...sorted.map(tile)));
+      h("div", { className: "groups" },
+        h("button", { key: "all", className: this._scope ? "" : "on", ariaPressed: String(!this._scope), onclick: pick(null) }, picture("all"), t.all, h("small", { textContent: online })),
+        ...groups(echos, areas, floors, this._labels).map((g) => h("button", { key: `t${g.name}${g.ids}`, className: isOn(g.ids) ? "on" : "", ariaPressed: String(isOn(g.ids)), onclick: pick(g.ids) },
+        g.icon ? icon(g.icon) : picture(shapeOf(g.name)), g.name, h("small", { textContent: g.ids.length })))),
+      h("div", { className: "tiles" }, ...sorted.map(tile)));
     this._fit();
     [...this._devs.children].forEach((el, i) => { el.scrollLeft = left[i] ?? 0; });
   }
