@@ -155,14 +155,14 @@ demo("many different values: the span when closed, by name in two columns when o
   finally { await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); }
 });
 
-demo("one name for an Echo everywhere; a long one is cut inside its tile", "n=6", async () => {
+demo("one name for an Echo everywhere; a long one takes two lines and stays inside its tile", "n=6", async () => {
   const names = `[...R.querySelectorAll(".tile b")].map((b) => b.textContent).filter((n) => /^(Living|Kitchen|Dot)/.test(n))`;
-  assert.deepEqual(await run(`return ${names}`), ["Kitchen", "Living room"]);
+  assert.deepEqual(await run(`return [${names}, R.querySelectorAll(".tile")[1].title]`), [["Kitchen", "Living room"], "Echo Bedroom · Dot 2"]);
   // Two Echos in one room go by their own names, in the tiles and in the rows.
   assert.deepEqual(await run(`const d = N._hass.devices; N.hass = { ...N._hass, devices: { ...d, echo0: { ...d.echo0, name: "Dot 1" }, echo1: { ...d.echo1, name: "Dot" + "x".repeat(40), area_id: "echo0" } } }; await wait(50);
-    const tile = [...R.querySelectorAll(".tile")].find((b) => b.title.startsWith("Dotx")), t = tile.getBoundingClientRect();
-    return [${names}.map((n) => n.slice(0, 5)), N._who(N._dev("echo0")), tile.querySelector("small").textContent, tile.scrollWidth <= tile.clientWidth, t.height, /Dotx/.test(R.querySelector(".set").parentNode.innerText)]`),
-    [["Dot 1", "Dotxx"], "Dot 1", "playing · Echo 2nd gen", true, 56, true]);
+    const tile = [...R.querySelectorAll(".tile")].find((b) => b.title.startsWith("Dotx")), chip = [...R.querySelectorAll(".chip")].find((c) => /Dotx/.test(c.title)), t = tile.getBoundingClientRect();
+    return [${names}.map((n) => n.slice(0, 5)), N._who(N._dev("echo0")), tile.querySelector("small").textContent, tile.title.replace(/x+/, "x"), !!chip, tile.scrollWidth <= tile.clientWidth, Math.round(tile.querySelector("b").getBoundingClientRect().height / parseFloat(getComputedStyle(tile.querySelector("b")).lineHeight)), t.height < 80, /Dotx/.test(R.querySelector(".set").parentNode.innerText)]`),
+    [["Dot 1", "Dotxx"], "Dot 1", "playing · Kitchen · Echo 2nd gen", "Dotx · Kitchen · Echo 2nd gen", true, true, 2, true, true]);
 });
 
 demo("the width decides how many tiles are in a row, all equally wide", "n=7", async () => {

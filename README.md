@@ -118,7 +118,7 @@ python3 -m http.server
 
 The tests also drive the demo in a headless Chrome. Without Chrome they skip that part. Set `CHROME` to the path of another Chromium browser.
 
-Then open `http://localhost:8000/dev/demo.html` for the card with a made-up Home Assistant. Add `?lang=de`, `&n=20`, `&dark` or `&off` to see other cases. The demo loads its icons from jsDelivr.
+Then open `http://localhost:8000/dev/demo.html` for the card with a made-up Home Assistant. Add `?lang=de`, `&n=20`, `&dark`, `&shared` (two Echos in one room) or `&off` to see other cases. The demo loads its icons from jsDelivr.
 
 `dev/home-assistant.mjs` tests the card in a real Home Assistant with three made-up Echos. GitHub runs it every night with Home Assistant 2026.8, the current version and the beta. To run it yourself you need Docker, Go and Chrome:
 

@@ -9,6 +9,7 @@ body{font-family:Roboto,Helvetica,Arial,sans-serif;margin:0;--header-height:0px}
 </style></head><body><script type="module">
 import "../techo5-manager-card.js";
 const q = new URLSearchParams(location.search), DE = q.get("lang") === "de", COUNT = Number(q.get("n") ?? 6);
+document.documentElement.lang = DE ? "de" : "en";
 document.documentElement.classList.toggle("dark", q.has("dark"));
 // sub-device: [number in the unique_id, "kind:name=options or default,min,max"]
 const DATA = {
@@ -56,7 +57,9 @@ customElements.define("ha-icon", class extends HTMLElement {
 ROOMS.slice(0, COUNT).forEach((room, i) => {
   const model = MODELS[i % MODELS.length], id = `echo${i}`, mac = `aa:bb:cc:dd:ee:${16 + i}`, off = q.has("off") && i === 1;
   areas[id] = { name: room, floor_id: i % 3 ? "ground" : "upper" };
-  devices[id] = { id, name: `Echo ${room}`, manufacturer: "TECHO5", model, area_id: id, via_device_id: null, labels: [i % 3 !== 1 && "night", i % 6 === 2 || i % 6 === 3 ? "kids" : null].filter(Boolean) };
+  // ?shared: names of their own, and the second Echo stands in the room of the first.
+  const shared = q.has("shared");
+  devices[id] = { id, name: shared ? `Echo ${String.fromCharCode(97 + i)}` : `Echo ${room}`, manufacturer: "TECHO5", model, area_id: shared && i === 1 ? "echo0" : id, via_device_id: null, labels: [i % 3 !== 1 && "night", i % 6 === 2 || i % 6 === 3 ? "kids" : null].filter(Boolean) };
   const put = (device_id, uid, domain, name, state, attributes = {}) => {
     const entity_id = `${domain}.${`${id}_${uid}`.toLowerCase().replace(/\W+/g, "_")}`;
     reg.push({ entity_id, device_id, platform: "esphome", unique_id: mac + uid, original_name: name, labels: ["other"], disabled_by: null });

@@ -248,7 +248,8 @@ const STYLE = `
   .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
   .tile:hover { border-color: var(--acc); }
   .tile.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); }
-  .tile b, .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile b { font-weight: 500; } .tile .up ~ b { padding-right: 18px; }
+  .tile b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; line-height: 1.25; font-weight: 500; }
+  .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile .up ~ b { padding-right: 18px; }
   .tile small { font-size: 12px; color: var(--soft); }
   .tile .up { position: absolute; top: 6px; right: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--acc); color: var(--text-primary-color, #fff); }
   .pic { grid-row: span 2; } .pic svg { width: 36px; height: 36px; display: block; }
@@ -275,7 +276,7 @@ const STYLE = `
   .list { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
   .set { padding: 13px 18px; } .set + .set { border-top: 1px solid var(--line); }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px) 28px; gap: 16px; align-items: center; min-height: 34px; }
-  .name { font-weight: 500; overflow-wrap: anywhere; } .name small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
+  .name { font-weight: 500; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; } .name small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
   .ctl { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
   .more { width: 28px; height: 28px; border-radius: 50%; color: var(--soft); } .more:hover { background: color-mix(in srgb, var(--acc) 12%, transparent); }
   .more svg { width: 18px; display: block; margin: auto; transition: transform .15s; } .more[aria-expanded=true] svg { transform: rotate(180deg); }
@@ -283,7 +284,7 @@ const STYLE = `
   .chip { color: var(--soft); } .chip b { font-weight: 500; color: var(--warn); } .chip.own b { color: var(--primary-text-color); }
   .staged { box-shadow: inset 3px 0 0 var(--acc); }
   .each { margin: 10px 0 2px; border-top: 1px dashed var(--line); }
-  .each > div { display: grid; grid-template-columns: 116px minmax(0, 1fr) minmax(0, 320px) 28px; gap: 16px; align-items: center; padding: 6px 0; min-height: 44px; }
+  .each > div { display: grid; grid-template-columns: minmax(116px, 1fr) minmax(0, 1fr) minmax(0, 320px) 28px; gap: 16px; align-items: center; padding: 6px 0; min-height: 44px; }
   .each .tag { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--soft); }
   .warn { color: var(--warn); } .bad { color: var(--error-color); }
 
@@ -439,6 +440,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   _room(d) { return this._hass.areas?.[d.area_id]?.name; }
   // One name for an Echo everywhere: its room, or its own name when it shares the room or has none.
   _who(d) { return d.area_id && this._model.echos.filter((e) => e.area_id === d.area_id).length === 1 && this._room(d) || short(d); }
+  // On hover: which device it is, where (unless its name says so) and what model.
+  _full(d) { const name = nameOf(d), room = this._room(d); return [name, room && !name.toLowerCase().includes(room.toLowerCase()) && room, typeOf(d)].filter(Boolean).join(" · "); }
+  _fulls(cells) { return cells.map((c) => this._dev(c.dev)).filter(Boolean).map((d) => this._full(d)).join("\n"); }
   _names(cells, max = 6) {
     const all = cells.map((c) => this._dev(c.dev)).filter(Boolean).map((d) => this._who(d));
     return all.length > max + 1 ? this._t.names(all.slice(0, max).join(", "), all.length - max) : all.join(", ");
@@ -536,9 +540,9 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
       const i = info.get(d.id), sat = states[i.satellite]?.state, busy = ["listening", "processing", "responding"].includes(sat), playing = states[i.player]?.state === "playing", ups = updates(d);
       const status = gone(d) ? t.offline : busy ? t[sat] : playing ? t.playing : t.ready;
       return h("button", { key: d.id, className: `tile ${this._scope?.has(d.id) ? "on" : ""} ${gone(d) ? "gone" : busy ? "busy" : playing ? "play" : ""}`,
-        ariaPressed: String(!!this._scope?.has(d.id)), title: nameOf(d), onclick: pick([d.id]) },
+        ariaPressed: String(!!this._scope?.has(d.id)), title: this._full(d), onclick: pick([d.id]) },
         ups > 0 && h("span", { className: "up", textContent: ups, title: t.updates(ups) }),
-        picture(shapeOf(typeOf(d))), h("b", { textContent: this._who(d) }), h("small", { textContent: `${status} · ${typeOf(d)}` }));
+        picture(shapeOf(typeOf(d))), h("b", { textContent: this._who(d) }), h("small", { textContent: [status, this._who(d) !== this._room(d) && this._room(d), typeOf(d)].filter(Boolean).join(" · ") }));
     };
     const left = [...this._devs.children].map((el) => el.scrollLeft);
     // What needs attention first, then by room.
@@ -638,8 +642,8 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     if (!many) return this._tag(row, cells[0], shared, "chips");
     const wide = seen.others.length > 5 && row.domain === "number" && seen.others.map((o) => o.cells[0]).sort((a, b) => this._value(a) - this._value(b));
     const others = wide ? [h("span", { className: "chip" }, h("b", { textContent: `${this._text(wide[0])} ${t.to} ${this._text(wide.at(-1))}` }), `, ${t.span(wide.length)}`)]
-      : seen.others.slice(0, seen.others.length > 5 ? 4 : 5).map((o) => h("span", { className: "chip" }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)}`));
-    const own = this._scope ? [] : byValue(cells.filter((c) => c.pinned), this._value).map((o) => h("span", { className: "chip own" }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)} (${t.own})`));
+      : seen.others.slice(0, seen.others.length > 5 ? 4 : 5).map((o) => h("span", { className: "chip", title: this._fulls(o.cells) }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)}`));
+    const own = this._scope ? [] : byValue(cells.filter((c) => c.pinned), this._value).map((o) => h("span", { className: "chip own", title: this._fulls(o.cells) }, h("b", { textContent: this._text(o.cells[0]) }), ` ${this._names(o.cells)} (${t.own})`));
     if (!wide && seen.others.length > 5) others.push(h("span", { className: "chip", textContent: t.moreValues(seen.others.length - 4) }));
     if (!others.length && !own.length) return null;
     const act = !others.length || this._scope || row.readOnly ? [] : [
@@ -666,7 +670,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const first = this._open.get(row.key), name = (c) => this._who(this._dev(c.dev));
     const shown = (first ? cells.filter((c) => first.has(c.dev)) : [...cells]).sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
     const room = (c) => this._room(this._dev(c.dev));
-    return h("div", { className: `each ${shown.length >= MANY ? "two" : ""}`, style: `--rows: ${Math.ceil(shown.length / 2)}` }, ...shown.map((c) => h("div", {}, h("span", { className: "name" }, name(c), room(c) && room(c) !== name(c) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
+    return h("div", { className: `each ${shown.length >= MANY ? "two" : ""}`, style: `--rows: ${Math.ceil(shown.length / 2)}` }, ...shown.map((c) => h("div", {}, h("span", { className: "name", title: this._full(this._dev(c.dev)) }, name(c), room(c) && room(c) !== name(c) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
       this._control(row, [c], this._value(c), false, `${row.title}, ${name(c)}`), h("span", { className: "pad" }))),
       shown.length < cells.length && h("button", { key: `m${row.key}`, className: "rest", textContent: this._t.moreEchos(cells.length - shown.length), onclick: () => { this._open.set(row.key, null); this._draw(); } }));
   }
