@@ -243,7 +243,7 @@ const STYLE = `
   .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .groups:empty { display: none; }
   .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 50% - 4px), 1fr)); gap: 8px; padding: 2px 2px 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 50% - 4px), 1fr)); gap: 8px; padding: 2px 2px 14px; }
   .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
   .tile:hover { border-color: var(--acc); }
   .tile.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); }
