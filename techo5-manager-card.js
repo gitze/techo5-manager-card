@@ -244,7 +244,7 @@ const STYLE = `
   .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 2px 2px 14px; }
-  .tiles.swipe { grid-template: repeat(2, auto) / none; grid-auto-flow: column; grid-auto-columns: minmax(var(--col), 1fr); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 2px; }
+  .tiles.swipe { grid-template: repeat(2, auto) / none; grid-auto-flow: column; grid-auto-columns: minmax(var(--col), 1fr); overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity; scroll-padding: 2px; }
   .swipe .tile { scroll-snap-align: start; }
   .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
   .tile:hover { border-color: var(--acc); }
