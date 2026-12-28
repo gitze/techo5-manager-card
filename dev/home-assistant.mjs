@@ -167,7 +167,7 @@ check("an own value is a label in Home Assistant, and gone after undo", async ()
 check("shows when the Echos are offline and back", async () => {
   echos(false);
   await until("offline", 30, () => run(`return values("Bass").every((v) => v === "unavailable")`));
-  assert.match(await run(`await until(() => N._devs.innerText.includes("offline")); return N._devs.innerText`), /0 of 3 online/);
+  assert.match(await run(`await until(() => N._devs.querySelectorAll(".gone").length === 3); return N._devs.innerText`), /0 of 3 online/);
   echos(true);
   await until("back", 45, () => run(`return values("Bass").every((v) => v === "2.0" || v === "2") && /3 of 3 online/.test(N._devs.innerText)`));
 });

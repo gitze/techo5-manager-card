@@ -49,7 +49,7 @@ const devices = {}, areas = {}, reg = [], states = {}, log = window.log = [];
 let labels = [{ label_id: "night", name: DE ? "Nachts leise" : "Quiet at night" }, { label_id: "kids", name: DE ? "Kinder" : "Kids" }];
 customElements.define("ha-icon", class extends HTMLElement {
   async connectedCallback() {
-    this.style.cssText = "width:24px;height:24px;display:inline-block";
+    this.style.cssText = "width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);display:inline-block";
     const svg = await (await fetch(`https://cdn.jsdelivr.net/npm/@mdi/svg@7/svg/${(this.icon ?? this.getAttribute("icon")).slice(4)}.svg`)).text();
     this.innerHTML = svg.replace("<svg", '<svg fill="currentColor" style="width:100%;height:100%;display:block"');
   }

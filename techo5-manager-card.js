@@ -252,13 +252,17 @@ const STYLE = `
   .tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile .up ~ b { padding-right: 18px; }
   .tile small { font-size: 12px; color: var(--soft); }
   .tile .up { position: absolute; top: 6px; right: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--acc); color: var(--text-primary-color, #fff); }
-  .pic { grid-row: span 2; } .pic svg { width: 36px; height: 36px; display: block; }
+  .face, .tile > .pic { grid-row: span 2; } .face { position: relative; }
+  .state { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--bg); display: grid; place-items: center; color: #fff; background: var(--success-color, #43a047); --mdc-icon-size: 12px; }
+  .state.ready { width: 12px; height: 12px; right: -1px; bottom: -1px; } .gone .state { background: var(--warn); } .busy .state { background: var(--info-color, #039be5); }
+  .tile.on .state { border-color: color-mix(in srgb, var(--acc) 13%, var(--bg)); }
+  .pic svg { width: 36px; height: 36px; display: block; }
   .body { fill: #2a2d31; stroke: #7d848c66; } .cloth { fill: #50565e; stroke: #7d848c66; }
   .mark { fill: none; stroke: #aeb4bb; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .led { fill: none; stroke: #7f8790; stroke-width: 2.4; stroke-linecap: round; }
   .screen { fill: #15181b; }
   .busy .led { stroke: #35c4f0; } .play .led { stroke: #4fc38a; }
-  .gone .pic { opacity: .35; } .tile.gone small { color: var(--warn); }
+  .gone .pic { opacity: .35; }
 
   .body2 { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 24px; align-items: start; }
   nav { position: sticky; top: calc(var(--header-height, 56px) + 12px); }
@@ -438,7 +442,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
   _dev(id) { return this._model.echos.find((d) => d.id === id); }
   _room(d) { return this._hass.areas?.[d.area_id]?.name; }
-  // One name for an Echo everywhere: its room, or its own name when it shares the room or has none.
+  // In rows and lists one word has to do: its room, or its own name when it shares the room or has none.
   _who(d) { return d.area_id && this._model.echos.filter((e) => e.area_id === d.area_id).length === 1 && this._room(d) || short(d); }
   // On hover: which device it is, where (unless its name says so) and what model.
   _full(d) { const name = nameOf(d), room = this._room(d); return [name, room && !name.toLowerCase().includes(room.toLowerCase()) && room, typeOf(d)].filter(Boolean).join(" · "); }
@@ -536,18 +540,20 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const updates = (d) => info.get(d.id).updates.filter((u) => states[u]?.state === "on").length;
     const gone = (d) => OFFLINE.includes(states[info.get(d.id).satellite]?.state);
     const online = t.online(echos.filter((d) => !gone(d)).length, echos.length);
+    const label = (d) => this._room(d) || short(d);
     const tile = (d) => {
       const i = info.get(d.id), sat = states[i.satellite]?.state, busy = ["listening", "processing", "responding"].includes(sat), playing = states[i.player]?.state === "playing", ups = updates(d);
-      const status = gone(d) ? t.offline : busy ? t[sat] : playing ? t.playing : t.ready;
+      const [status, sign] = gone(d) ? [t.offline, "mdi:wifi-off"] : busy ? [t[sat], "mdi:microphone"] : playing ? [t.playing, "mdi:music-note"] : [t.ready];
       return h("button", { key: d.id, className: `tile ${this._scope?.has(d.id) ? "on" : ""} ${gone(d) ? "gone" : busy ? "busy" : playing ? "play" : ""}`,
-        ariaPressed: String(!!this._scope?.has(d.id)), title: this._full(d), onclick: pick([d.id]) },
+        ariaPressed: String(!!this._scope?.has(d.id)), title: `${this._full(d)} · ${status}`, onclick: pick([d.id]) },
         ups > 0 && h("span", { className: "up", textContent: ups, title: t.updates(ups) }),
-        picture(shapeOf(typeOf(d))), h("b", { textContent: this._who(d) }), h("small", { textContent: [status, this._who(d) !== this._room(d) && this._room(d), typeOf(d)].filter(Boolean).join(" · ") }));
+        h("span", { className: "face" }, picture(shapeOf(typeOf(d))), h("span", { className: `state ${sign ? "" : "ready"}`, role: "img", ariaLabel: status }, sign && icon(sign))),
+        h("b", { textContent: label(d) }), h("small", { textContent: [![short(d), nameOf(d)].includes(label(d)) && nameOf(d), typeOf(d)].filter(Boolean).join(" · ") }));
     };
     const left = [...this._devs.children].map((el) => el.scrollLeft);
     // What needs attention first, then by room.
     const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0);
-    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || this._who(a).localeCompare(this._who(b), undefined, { numeric: true }));
+    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || label(a).localeCompare(label(b), undefined, { numeric: true }) || short(a).localeCompare(short(b), undefined, { numeric: true }));
     this._devs.replaceChildren(
       h("div", { className: "groups" }, ...groups(echos, areas, floors, this._labels).map((g) => h("button", { key: `t${g.name}${g.ids}`, className: isOn(g.ids) ? "on" : "", ariaPressed: String(isOn(g.ids)), onclick: pick(g.ids) },
         `${g.name} `, h("small", { textContent: g.ids.length })))),
