@@ -155,17 +155,19 @@ demo("many different values: the span when closed, by name in two columns when o
   finally { await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); }
 });
 
-demo("tiles: room, name and model, the state as a sign; a long room takes two lines", "n=6&off", async () => {
-  const tiles = `[...R.querySelectorAll(".tile")].slice(1).map((t) => [t.querySelector("b").textContent, t.querySelector("small").textContent, t.querySelector(".state").ariaLabel, t.title])`;
-  const [first, ...rest] = await run(`return ${tiles}`);
-  assert.deepEqual(first, ["Living room", "Echo 2nd gen", "offline", "Echo Living room · Echo 2nd gen · offline"]);
+demo("tiles: the name, below it the room or else the model, the state as a sign; a long name takes two lines", "n=6&off", async () => {
+  const states = await run(`return [...R.querySelectorAll(".tile .state")].map((s) => s.ariaLabel)`);
+  assert.deepEqual([states[0], [...new Set(states)].sort()], ["offline", ["listening", "offline", "ready"]]);
   assert.equal(await run(`const all = R.querySelector(".tile"), left = (q) => all.querySelector(q).getBoundingClientRect().left; return left("small") - left("b")`), 0);
-  assert.deepEqual([...new Set(rest.map((r) => r[2]))].sort(), ["listening", "ready"]);
-  // Two Echos in one room: the tiles tell them apart by name, the rows go by the names alone.
-  assert.deepEqual(await run(`const d = N._hass.devices, a = N._hass.areas; N.hass = { ...N._hass, areas: { ...a, echo0: { ...a.echo0, name: "K" + "x".repeat(40) } }, devices: { ...d, echo0: { ...d.echo0, name: "Dot 1" }, echo1: { ...d.echo1, name: "Dot 9", area_id: "echo0" } } }; await wait(50);
-    const tile = [...R.querySelectorAll(".tile")].find((t) => t.title.startsWith("Dot 9")), b = tile.querySelector("b"), chip = [...R.querySelectorAll(".chip")].find((c) => /^Dot 1/m.test(c.title));
-    return [tile.querySelector("small").textContent, ["echo0", "echo1"].map((id) => N._who(N._dev(id))), !!chip, tile.scrollWidth <= tile.clientWidth, Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)), tile.getBoundingClientRect().height < 80]`),
-    ["Dot 9 · Echo 2nd gen", ["Dot 1", "Dot 9"], true, true, 2, true]);
+  // Echos 0 and 1 share a room, 0 is named like it; 2 has its room in its name, 3 is named like its room, 4 has none.
+  await run(`const d = { ...N._hass.devices }, areas = { ...N._hass.areas }, put = (i, name, area_id = "echo" + i) => { d["echo" + i] = { ...d["echo" + i], name, area_id, model: "Echo Dot 5" }; };
+    ["Kitchen", "", "Bedroom", "Garage"].forEach((name, i) => { if (name) areas["echo" + i] = { ...areas["echo" + i], name }; });
+    put(0, "Echo Kitchen"); put(1, "Dot 9 " + "x".repeat(40), "echo0"); put(2, "Dot Bedroom"); put(3, "Echo Garage"); put(4, "Echo Attic", null); N.hass = { ...N._hass, devices: d, areas }; await wait(50)`);
+  const tile = `const tile = (id) => [...R.querySelectorAll(".tile")].find((t) => t.title.startsWith(N._full(N._dev(id))));`;
+  assert.deepEqual(await run(`${tile} return ["echo0", "echo1", "echo2", "echo3", "echo4"].map((id) => [tile(id).querySelector("b").textContent, tile(id).querySelector("small").textContent, N._full(N._dev(id))].map((s) => s.replace(/x+/, "x")))`), [
+    ["Echo Kitchen", "Kitchen", "Echo Kitchen · Kitchen · Dot 5"], ["Dot 9 x", "Kitchen", "Dot 9 x · Kitchen · Dot 5"], ["Dot Bedroom", "Bedroom", "Dot Bedroom · Bedroom · Dot 5"],
+    ["Echo Garage", "Dot 5", "Echo Garage · Dot 5"], ["Echo Attic", "Dot 5", "Echo Attic · Dot 5"]]);
+  assert.deepEqual(await run(`${tile} const t = tile("echo1"), b = t.querySelector("b"); return [t.scrollWidth <= t.clientWidth, Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)), t.getBoundingClientRect().height < 80]`), [true, 2, true]);
 });
 
 demo("the width decides how many tiles are in a row, all equally wide", "n=7", async () => {

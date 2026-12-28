@@ -113,7 +113,6 @@ export const TEXT = {
 export const langOf = (hass) => ((hass.locale?.language ?? hass.language ?? "").startsWith("de") ? "de" : "en");
 
 const nameOf = (d) => d.name_by_user || d.name || "";
-const short = (d) => nameOf(d).replace(/^Echo /, "");
 // "Echo Dot 5 (cannoli)" → "Dot 5", "Echo 2nd gen (radar)" → "Echo 2nd gen"
 export const typeOf = (d) => (d.model || "Echo").replace(/\s*\(.*/, "").replace(/^Echo (?=Dot|Show|Spot|Pop|Input)/, "");
 
@@ -442,13 +441,15 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
 
   _dev(id) { return this._model.echos.find((d) => d.id === id); }
   _room(d) { return this._hass.areas?.[d.area_id]?.name; }
-  // In rows and lists one word has to do: its room, or its own name when it shares the room or has none.
-  _who(d) { return d.area_id && this._model.echos.filter((e) => e.area_id === d.area_id).length === 1 && this._room(d) || short(d); }
-  // On hover: which device it is, where (unless its name says so) and what model.
-  _full(d) { const name = nameOf(d), room = this._room(d); return [name, room && !name.toLowerCase().includes(room.toLowerCase()) && room, typeOf(d)].filter(Boolean).join(" · "); }
+  // Its room, except where that only repeats the name ("Echo Kitchen" in the kitchen) and no other Echo is there.
+  _place(d) {
+    const room = this._room(d), alone = this._model.echos.filter((e) => e.area_id === d.area_id).length < 2;
+    return alone && [nameOf(d), nameOf(d).replace(/^Echo /, "")].includes(room) ? undefined : room;
+  }
+  _full(d) { return [nameOf(d), this._place(d), typeOf(d)].filter(Boolean).join(" · "); }
   _fulls(cells) { return cells.map((c) => this._dev(c.dev)).filter(Boolean).map((d) => this._full(d)).join("\n"); }
   _names(cells, max = 6) {
-    const all = cells.map((c) => this._dev(c.dev)).filter(Boolean).map((d) => this._who(d));
+    const all = cells.map((c) => this._dev(c.dev)).filter(Boolean).map(nameOf);
     return all.length > max + 1 ? this._t.names(all.slice(0, max).join(", "), all.length - max) : all.join(", ");
   }
   _cells(row) { return [...row.cells.values()].filter((c) => !this._scope || this._scope.has(c.dev)); }
@@ -540,7 +541,6 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     const updates = (d) => info.get(d.id).updates.filter((u) => states[u]?.state === "on").length;
     const gone = (d) => OFFLINE.includes(states[info.get(d.id).satellite]?.state);
     const online = t.online(echos.filter((d) => !gone(d)).length, echos.length);
-    const label = (d) => this._room(d) || short(d);
     const tile = (d) => {
       const i = info.get(d.id), sat = states[i.satellite]?.state, busy = ["listening", "processing", "responding"].includes(sat), playing = states[i.player]?.state === "playing", ups = updates(d);
       const [status, sign] = gone(d) ? [t.offline, "mdi:wifi-off"] : busy ? [t[sat], "mdi:microphone"] : playing ? [t.playing, "mdi:music-note"] : [t.ready];
@@ -548,12 +548,12 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         ariaPressed: String(!!this._scope?.has(d.id)), title: `${this._full(d)} · ${status}`, onclick: pick([d.id]) },
         ups > 0 && h("span", { className: "up", textContent: ups, title: t.updates(ups) }),
         h("span", { className: "face" }, picture(shapeOf(typeOf(d))), h("span", { className: `state ${sign ? "" : "ready"}`, role: "img", ariaLabel: status }, sign && icon(sign))),
-        h("b", { textContent: label(d) }), h("small", { textContent: [![short(d), nameOf(d)].includes(label(d)) && nameOf(d), typeOf(d)].filter(Boolean).join(" · ") }));
+        h("b", { textContent: nameOf(d) }), h("small", { textContent: this._place(d) || typeOf(d) }));
     };
     const left = [...this._devs.children].map((el) => el.scrollLeft);
     // What needs attention first, then by room.
     const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0);
-    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || label(a).localeCompare(label(b), undefined, { numeric: true }) || short(a).localeCompare(short(b), undefined, { numeric: true }));
+    const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }));
     this._devs.replaceChildren(
       h("div", { className: "groups" }, ...groups(echos, areas, floors, this._labels).map((g) => h("button", { key: `t${g.name}${g.ids}`, className: isOn(g.ids) ? "on" : "", ariaPressed: String(isOn(g.ids)), onclick: pick(g.ids) },
         `${g.name} `, h("small", { textContent: g.ids.length })))),
@@ -673,10 +673,10 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _each(row, cells, shared) {
-    const first = this._open.get(row.key), name = (c) => this._who(this._dev(c.dev));
+    const first = this._open.get(row.key), name = (c) => nameOf(this._dev(c.dev));
     const shown = (first ? cells.filter((c) => first.has(c.dev)) : [...cells]).sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
-    const room = (c) => this._room(this._dev(c.dev));
-    return h("div", { className: `each ${shown.length >= MANY ? "two" : ""}`, style: `--rows: ${Math.ceil(shown.length / 2)}` }, ...shown.map((c) => h("div", {}, h("span", { className: "name", title: this._full(this._dev(c.dev)) }, name(c), room(c) && room(c) !== name(c) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
+    const room = (c) => this._place(this._dev(c.dev));
+    return h("div", { className: `each ${shown.length >= MANY ? "two" : ""}`, style: `--rows: ${Math.ceil(shown.length / 2)}` }, ...shown.map((c) => h("div", {}, h("span", { className: "name", title: this._full(this._dev(c.dev)) }, name(c), room(c) && h("small", { textContent: room(c) })), this._tag(row, c, shared),
       this._control(row, [c], this._value(c), false, `${row.title}, ${name(c)}`), h("span", { className: "pad" }))),
       shown.length < cells.length && h("button", { key: `m${row.key}`, className: "rest", textContent: this._t.moreEchos(cells.length - shown.length), onclick: () => { this._open.set(row.key, null); this._draw(); } }));
   }
