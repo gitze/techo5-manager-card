@@ -319,7 +319,7 @@ const STYLE = `
     .page { padding: 10px 10px 0; } .bar { margin: 16px -10px 0; padding: 0 10px 10px; }
     .body2 { grid-template-columns: minmax(0, 1fr); gap: 10px; } 
     nav { position: static; min-width: 0; } nav hr { display: none; }
-    .groups { flex-wrap: nowrap; overflow-x: auto; } .tiles { grid-template: repeat(3, auto) / none; grid-auto-columns: 165px; grid-auto-flow: column; overflow-x: auto; }
+    .groups { flex-wrap: nowrap; overflow-x: auto; } .tiles { grid-template: repeat(3, auto) / none; grid-auto-columns: minmax(165px, 1fr); grid-auto-flow: column; overflow-x: auto; }
     .topics { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scrollbar-width: none; }
     nav button { width: auto; flex: none; border: 1px solid var(--line); border-radius: 18px; padding: 6px 12px; gap: 7px; background: var(--bg); }
     .set { padding: 12px 14px; } .line { grid-template-columns: minmax(0, 1fr) 28px; gap: 6px 10px; } .line .ctl { grid-column: 1 / -1; grid-row: 2; }
