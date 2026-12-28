@@ -244,7 +244,7 @@ const STYLE = `
   .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .groups:empty { display: none; }
   .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; padding: 2px 2px 14px; scrollbar-width: thin; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; padding: 2px 2px 14px; }
   .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
   .tile:hover { border-color: var(--acc); }
   .tile.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); }
@@ -319,7 +319,7 @@ const STYLE = `
     .page { padding: 10px 10px 0; } .bar { margin: 16px -10px 0; padding: 0 10px 10px; }
     .body2 { grid-template-columns: minmax(0, 1fr); gap: 10px; } 
     nav { position: static; min-width: 0; } nav hr { display: none; }
-    .groups { flex-wrap: nowrap; overflow-x: auto; } .tiles { grid-template: repeat(3, auto) / none; grid-auto-columns: minmax(165px, 1fr); grid-auto-flow: column; overflow-x: auto; }
+    .groups { flex-wrap: nowrap; overflow-x: auto; } .tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
     .topics { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scrollbar-width: none; }
     nav button { width: auto; flex: none; border: 1px solid var(--line); border-radius: 18px; padding: 6px 12px; gap: 7px; background: var(--bg); }
     .set { padding: 12px 14px; } .line { grid-template-columns: minmax(0, 1fr) 28px; gap: 6px 10px; } .line .ctl { grid-column: 1 / -1; grid-row: 2; }

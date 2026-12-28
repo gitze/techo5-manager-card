@@ -164,3 +164,12 @@ demo("one name for an Echo everywhere; a long one is cut inside its tile", "n=6"
     return [${names}.map((n) => n.slice(0, 5)), N._who(N._dev("echo0")), tile.querySelector("small").textContent, tile.scrollWidth <= tile.clientWidth, t.height, /Dotx/.test(R.querySelector(".set").parentNode.innerText)]`),
     [["Dot 1", "Dotxx"], "Dot 1", "playing · Echo 2nd gen", true, 56, true]);
 });
+
+demo("the width decides how many tiles are in a row, all equally wide", "n=7", async () => {
+  const rows = async (width) => run(`document.body.style.width = "${width}px"; await wait(100); const tiles = R.querySelector(".tiles"), rows = {};
+    for (const t of tiles.children) (rows[Math.round(t.getBoundingClientRect().top)] ??= []).push(Math.round(t.getBoundingClientRect().width));
+    return [Object.values(rows).map((r) => r.length), new Set(Object.values(rows).flat()).size, tiles.scrollWidth <= tiles.clientWidth]`);
+  assert.deepEqual(await rows(1240), [[6, 2], 1, true]);
+  assert.deepEqual(await rows(900), [[4, 4], 1, true]);
+  assert.deepEqual(await rows(390), [[2, 2, 2, 2], 1, true]);
+});
