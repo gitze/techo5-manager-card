@@ -30,7 +30,7 @@ On a phone:
 
 <img src="https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/phone.png" alt="The card on a phone" width="320">
 
-With twenty Echos:
+The tiles never take more than two rows. If there are more, swipe or scroll them sideways. With twenty Echos:
 
 ![Twenty Echos in the dark theme](https://raw.githubusercontent.com/gitze/techo5-manager-card/main/images/many-dark.png)
 

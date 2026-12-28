@@ -243,7 +243,9 @@ const STYLE = `
   .groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 10px; scrollbar-width: none; } .groups:empty { display: none; }
   .groups button { flex: none; padding: 6px 13px; border: 1px solid var(--line); border-radius: 17px; background: var(--bg); } .groups button:hover { border-color: var(--acc); }
   .groups button.on { border-color: var(--acc); color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, var(--bg)); } .groups small { color: var(--soft); font-size: 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 50% - 4px), 1fr)); gap: 8px; padding: 2px 2px 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 2px 2px 14px; }
+  .tiles.swipe { grid-template: repeat(2, auto) / none; grid-auto-flow: column; grid-auto-columns: minmax(var(--col), 1fr); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 2px; }
+  .swipe .tile { scroll-snap-align: start; }
   .tile { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 56px; padding: 6px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); text-align: left; position: relative; }
   .tile:hover { border-color: var(--acc); }
   .tile.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--bg)); }
@@ -321,9 +323,10 @@ const STYLE = `
   }
   @container (max-width: 820px) {
     .page { padding: 10px 10px 0; } .bar { margin: 16px -10px 0; padding: 0 10px 10px; }
-    .body2 { grid-template-columns: minmax(0, 1fr); gap: 10px; } 
+    .body2 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     nav { position: static; min-width: 0; } nav hr { display: none; }
-    .groups { flex-wrap: nowrap; overflow-x: auto; }    .topics { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scrollbar-width: none; }
+    .groups { flex-wrap: nowrap; overflow-x: auto; }
+    .topics { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scrollbar-width: none; }
     nav button { width: auto; flex: none; border: 1px solid var(--line); border-radius: 18px; padding: 6px 12px; gap: 7px; background: var(--bg); }
     .set { padding: 12px 14px; } .line { grid-template-columns: minmax(0, 1fr) 28px; gap: 6px 10px; } .line .ctl { grid-column: 1 / -1; grid-row: 2; }
     .line.flat { grid-template-columns: minmax(0, 1fr) auto 28px; } .line.flat .ctl { grid-column: 2; grid-row: 1; }
@@ -418,6 +421,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
     this._topics = h("div", { className: "topics" });
     this._main = h("main");
     this._bar = h("div", { className: "bar", hidden: true });
+    new ResizeObserver(() => this._fit()).observe(this._devs);
     this.attachShadow({ mode: "open" }).append(h("style", { textContent: STYLE }), h("div", { className: "page" }, this._devs,
       h("div", { className: "body2" }, h("nav", {}, this._find, this._topics), this._main), this._bar));
     this.shadowRoot.addEventListener("focusout", () => setTimeout(() => this._waiting && this._soon()));
@@ -439,6 +443,14 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
   }
 
   _dev(id) { return this._model.echos.find((d) => d.id === id); }
+  // More tiles than two rows can hold: swipe sideways. The cut-off tile at the edge shows that there is more.
+  _fit() {
+    const tiles = this._devs.querySelector(".tiles"), width = this._devs.clientWidth - 4;
+    if (!tiles || width <= 0) return;
+    const col = width / (Math.max(2, Math.floor(width / 188 - 0.2)) + 0.2) - 8;
+    tiles.classList.toggle("swipe", tiles.children.length > 2 * Math.floor((width + 8) / 188));
+    tiles.style.setProperty("--col", `${Math.max(150, col)}px`);
+  }
   _room(d) { return this._hass.areas?.[d.area_id]?.name; }
   // Its room, except where that only repeats the name ("Echo Kitchen" in the kitchen) and no other Echo is there.
   _place(d) {
@@ -550,7 +562,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         h("b", { textContent: nameOf(d) }), h("small", { textContent: this._place(d) || typeOf(d) }));
     };
     const left = [...this._devs.children].map((el) => el.scrollLeft);
-    // What needs attention first, then by room.
+    // What needs attention first, then by name.
     const urgent = (d) => (gone(d) ? 2 : updates(d) ? 1 : 0);
     const sorted = [...echos].sort((a, b) => urgent(b) - urgent(a) || nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }));
     this._devs.replaceChildren(
@@ -558,6 +570,7 @@ class Techo5ManagerCard extends (globalThis.HTMLElement ?? class {}) {
         `${g.name} `, h("small", { textContent: g.ids.length })))),
       h("div", { className: "tiles" }, h("button", { key: "all", className: `tile ${this._scope ? "" : "on"}`, ariaPressed: String(!this._scope), onclick: pick(null) },
         picture("all"), h("b", { textContent: t.all }), h("small", { textContent: online })), ...sorted.map(tile)));
+    this._fit();
     [...this._devs.children].forEach((el, i) => { el.scrollLeft = left[i] ?? 0; });
   }
 
