@@ -61,15 +61,13 @@ You need:
 
 Or by hand:
 
-1. Go to **Settings > Marketplace** and select **Add from link**.
-2. Enter `gitze/techo5-manager-card` and select **Add**.
-3. Download the card and reload the browser page.
+1. Go to **Settings > Marketplace** and search for **TECHO5 Device Manager**.
+2. Download the card and reload the browser page.
 
 ### HACS (earlier versions)
 
-1. Open HACS, then the menu at the top right, then **Custom repositories**.
-2. Enter `gitze/techo5-manager-card` with type **Dashboard**.
-3. Download the card and reload the browser page.
+1. Open HACS and search for **TECHO5 Device Manager**.
+2. Download the card and reload the browser page.
 
 ### Without either
 
